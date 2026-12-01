@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acolyte data editor</title>
+<style>
+:root{
+  --bg:#ECEDF2; --surface:#FFFFFF; --surface-2:#F4F4F8; --ink:#1D1A2B; --ink-2:#5B576F; --line:#D8D7E2;
+  --accent:#4C3DB5; --accent-ink:#FFFFFF; --accent-soft:#E7E3FA;
+  --ok:#2B7D72; --warn:#9A5A07; --warn-soft:#FBF0DE; --err:#B3261E; --err-soft:#FBE6E4;
+  --c-fort:#C03A3A; --c-sacr:#D2702A; --c-plex:#B8921A; --c-card:#3A8F55; --c-esog:#2F6EBD; --c-ocul:#4A3EA3; --c-regi:#8A3FA8; --c-neutral:#77738A;
+  --ap-red:#D04444; --ap-blue:#3874CF; --ap-yellow:#CC9C16; --ap-green:#3A9358; --ap-gray:#8A8799;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#14121C; --surface:#1C1A27; --surface-2:#252232; --ink:#E9E6F3; --ink-2:#A7A2BA; --line:#363248;
+    --accent:#A193FF; --accent-ink:#14121C; --accent-soft:#2E2852;
+    --ok:#5CC3B3; --warn:#E3AA52; --warn-soft:#3A2E1A; --err:#F2847B; --err-soft:#3D2023;
+    --c-fort:#E36464; --c-sacr:#EE9450; --c-plex:#E2C04A; --c-card:#62C07F; --c-esog:#5E9BEA; --c-ocul:#8D80F0; --c-regi:#C17CE0; --c-neutral:#9C98AE;
+    --ap-red:#E86A6A; --ap-blue:#6C9EEC; --ap-yellow:#E5BE4B; --ap-green:#63C083; --ap-gray:#A6A3B5;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Header */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand h1{font:600 1.3rem/1.2 var(--serif);margin:0}
+.brand p{margin:2px 0 0;color:var(--ink-2);font-size:.82rem}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:none;color:var(--ink-2);padding:6px 12px;border-radius:8px;cursor:pointer}
+.tab:hover{color:var(--ink);background:var(--surface-2)}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--ink);border-color:var(--accent)}
+.tab-count{font-size:.75rem;color:var(--ink-2)}
+.actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.status{font-size:.8rem;color:var(--ink-2);min-width:8ch}
+
+/* Buttons */
+.btn{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:7px;cursor:pointer;line-height:1.3}
+.btn:hover{border-color:var(--accent)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-ghost{background:none;border-style:dashed}
+.btn-small{padding:3px 9px;font-size:.82rem}
+.btn-danger{color:var(--err)}
+.btn.armed{background:var(--err);border-color:var(--err);color:#fff}
+.icon-btn{border:1px solid transparent;background:none;width:28px;height:28px;border-radius:6px;cursor:pointer;color:var(--ink-2);font-size:1rem;line-height:1}
+.icon-btn:hover:not(:disabled){background:var(--surface);border-color:var(--line);color:var(--ink)}
+.icon-btn:disabled{opacity:.35;cursor:default}
+.icon-btn.danger:hover{color:var(--err)}
+
+/* Layout */
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 370px}
+.list-pane,.editor-pane,.side-pane{overflow:auto;min-height:0}
+.list-pane{border-right:1px solid var(--line);background:var(--surface)}
+.editor-pane{padding:20px 28px 60px}
+.side-pane{border-left:1px solid var(--line);padding:16px 18px 40px;background:var(--surface)}
+@media (max-width:1200px){
+  body{height:auto;display:block}
+  .layout{grid-template-columns:250px minmax(0,1fr)}
+  .side-pane{grid-column:2;border-left:0;border-top:1px solid var(--line)}
+  .list-pane,.editor-pane,.side-pane{overflow:visible}
+  .list-pane{grid-row:1 / span 2}
+}
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .list-pane{grid-row:auto;border-right:0;border-bottom:1px solid var(--line);max-height:300px;overflow:auto}
+  .side-pane{grid-column:1}
+  .editor-pane{padding:16px}
+  .actions{margin-left:0}
+}
+
+/* List pane */
+.list-head{display:flex;gap:8px;padding:12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
+.list-head input{flex:1;min-width:0}
+.entry{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;background:none;padding:9px 14px;cursor:pointer}
+.entry:hover{background:var(--surface-2)}
+.entry[aria-current="true"]{background:var(--accent-soft);border-left-color:var(--accent)}
+.entry-top{display:flex;align-items:center;gap:8px}
+.entry-name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entry-meta{display:block;font-size:.78rem;color:var(--ink-2)}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;font-size:.72rem;font-weight:700}
+.badge.err{background:var(--err);color:#fff}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
+.list-note{padding:16px}
+.list-note h2{font:600 1.05rem var(--serif);margin:0 0 6px}
+.list-note p{margin:0;color:var(--ink-2);font-size:.88rem}
+.pad{padding:14px}
+.muted{color:var(--ink-2)}
+
+/* Editor */
+.editor-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;margin-bottom:18px}
+.entry-title{font:600 1.9rem/1.15 var(--serif);margin:0;flex:1;min-width:200px;overflow-wrap:anywhere}
+.entry-kind{display:block;font:500 .85rem var(--sans);color:var(--ink-2);margin-bottom:2px}
+.editor-head .tools{display:flex;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 16px;align-items:start}
+.wide{grid-column:1 / -1}
+.field{margin:0 0 14px;min-width:0;border-radius:6px}
+.field-label{display:block;font-weight:600;font-size:.84rem;margin-bottom:4px}
+.sub-label{display:block;font-size:.76rem;color:var(--ink-2)}
+input[type=text],input[type=number],input[type=search],select,textarea{width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input:hover,select:hover,textarea:hover{border-color:var(--ink-2)}
+textarea{min-height:66px;resize:vertical;line-height:1.45}
+.mono-in{font-family:var(--mono);font-size:.88rem}
+input.bad{border-color:var(--err)}
+.inline-msg{display:block;font-size:.78rem;color:var(--err);min-height:0}
+.help{margin:4px 0 0;color:var(--ink-2);font-size:.8rem;max-width:70ch}
+.check{display:inline-flex;align-items:center;gap:6px;margin-right:14px;cursor:pointer}
+.check input{width:16px;height:16px;accent-color:var(--accent)}
+.check-field{margin-top:24px;font-weight:600;font-size:.88rem}
+.checks{display:flex;flex-wrap:wrap;padding:5px 0}
+.group{border:1px solid var(--line);border-radius:10px;padding:10px 14px 2px;margin:0 0 18px;background:var(--surface);min-width:0}
+.group > legend{font:600 1.02rem var(--serif);padding:0 6px}
+.group-help{margin:-2px 0 10px}
+.presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 12px}
+.presets-label{font-size:.8rem;color:var(--ink-2);margin-right:2px}
+.li{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px 0;margin:0 0 10px;background:var(--surface-2)}
+.li .li{background:var(--surface)}
+.li .group{background:var(--surface-2)}
+.li-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.li-title{flex:1;font-weight:600;font-size:.88rem;min-width:0;overflow-wrap:anywhere}
+.li-tools{display:flex;gap:2px}
+.add-btn{margin:0 0 12px}
+.variant,.obj{min-width:0}
+.filter-pair{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 16px}
+.range-pair{display:flex;gap:10px}
+.range-part{flex:1}
+.flash{animation:flash 1.2s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none;outline:2px solid var(--accent)}}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0}
+.chip{display:inline-flex;align-items:center;gap:2px;padding:2px 3px 2px 10px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--line);font-size:.86rem}
+.chip-bad{background:var(--err-soft);border-color:var(--err);color:var(--err);padding-right:10px}
+.chip-x{border:0;background:none;width:22px;height:22px;border-radius:50%;cursor:pointer;color:var(--ink-2);line-height:1}
+.chip-x:hover{background:var(--surface);color:var(--err)}
+.chip-add,.chip-input{width:auto;min-width:150px;padding:3px 8px}
+
+/* Stats: the chakra column */
+.stats{display:grid;gap:5px}
+.stat-row{display:grid;grid-template-columns:minmax(150px,200px) 1fr 76px;align-items:center;gap:12px;padding:6px 10px 6px 12px;background:var(--surface-2);border-left:5px solid var(--sc);border-radius:2px 7px 7px 2px}
+.stat-row.core + .stat-row:not(.core){margin-top:8px}
+.stat-label{display:flex;flex-direction:column;line-height:1.2;cursor:default}
+.stat-abbr{font:700 .95rem var(--serif);letter-spacing:.03em}
+.stat-abbr small{font:400 .82rem var(--sans);color:var(--ink-2);margin-left:6px;letter-spacing:0}
+.stat-desc{font-size:.74rem;color:var(--ink-2)}
+.stat-range{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:linear-gradient(var(--sc),var(--sc)) 0 0 / var(--fill,50%) 100% no-repeat,var(--line);cursor:pointer}
+.stat-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--sc);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--sc)}
+.stat-range::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--sc);border:2px solid var(--surface)}
+.stat-num{text-align:right}
+.stat-total{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:.85rem;color:var(--ink-2)}
+.stat-total strong{color:var(--ink)}
+@media (max-width:560px){.stat-row{grid-template-columns:1fr 70px}.stat-range{grid-column:1 / -1;grid-row:2}}
+
+.weights,.costs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.weight,.cost{background:var(--surface-2);border-radius:6px;padding:4px 8px 6px;border-top:3px solid var(--sc,var(--apc))}
+.weight label,.cost label{display:flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;margin-bottom:3px}
+.ap-dot{width:10px;height:10px;border-radius:50%;background:var(--apc);display:inline-block}
+.sum-line{font-size:.8rem;color:var(--ink-2);margin-top:6px}
+
+/* Side pane */
+.side-sec{margin-bottom:22px}
+.side-sec h2{font:600 1rem var(--serif);margin:0 0 8px}
+.issues{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.issue-btn{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:4px 7px 7px 4px;padding:6px 10px;cursor:pointer;font-size:.84rem}
+.issue.error .issue-btn{border-left-color:var(--err);background:var(--err-soft)}
+.issue-level{display:block;font-weight:700;font-size:.74rem;color:var(--warn)}
+.issue.error .issue-level{color:var(--err)}
+.ok-line{margin:0;color:var(--ok);font-size:.88rem}
+.used{list-style:none;margin:0;padding:0}
+.used li{margin:0 0 4px}
+.link-btn{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.facts{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:.88rem}
+.facts dt{color:var(--ink-2)}
+.facts dd{margin:0;font-weight:600}
+pre.json{font:12px/1.5 var(--mono);background:var(--surface-2);border:1px solid var(--line);padding:10px 12px;border-radius:8px;overflow:auto;max-height:440px;margin:0;white-space:pre}
+details.ref summary{cursor:pointer;font:600 1rem var(--serif)}
+details.ref{font-size:.84rem}
+details.ref code{font:12px var(--mono);background:var(--surface-2);padding:1px 4px;border-radius:4px}
+details.ref ul{padding-left:18px;margin:6px 0}
+.danger-zone{margin-top:8px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* Modal + toast */
+.modal{position:fixed;inset:0;background:rgba(10,8,20,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.modal[hidden]{display:none}
+.modal-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;width:min(860px,100%);max-height:90vh;display:flex;flex-direction:column;padding:16px 18px;gap:10px}
+.modal-head{display:flex;align-items:center}
+.modal-head h2{flex:1;margin:0;font:600 1.2rem var(--serif)}
+.modal-files{display:flex;flex-wrap:wrap;gap:4px}
+.modal textarea{flex:1;min-height:320px;font:12px/1.5 var(--mono);white-space:pre}
+.modal-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:.88rem;max-width:min(560px,92vw);white-space:pre-line;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+.empty{max-width:460px;margin:60px auto;text-align:center}
+.empty h2{font:600 1.4rem var(--serif);margin:0 0 8px}
+.gh-card{width:min(580px,100%);overflow:auto}
+.gh-form{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:520px){.gh-form{grid-template-columns:1fr}}
+.gh-h{font:600 1rem var(--serif);margin:16px 0 6px}
+.gh-msg{font-size:.86rem;margin:4px 0 10px;padding:8px 10px;border-radius:6px;background:var(--surface-2)}
+.gh-msg.err{color:var(--err);background:var(--err-soft)}
+.gh-files{margin:0 0 12px;padding-left:18px;font:13px/1.6 var(--mono)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Acolyte data editor</h1>
+    <p>Build the Roles, Skills, Traits, and Conditions your battle engine reads.</p>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Data files"></nav>
+  <div class="actions">
+    <span class="status" id="saveStatus" role="status"></span>
+    <button type="button" class="btn" id="btnImport">Import files</button>
+    <input type="file" id="fileInput" accept=".json,application/json" multiple hidden>
+    <button type="button" class="btn" id="btnGh">GitHub</button>
+    <button type="button" class="btn" id="btnView">View JSON</button>
+    <button type="button" class="btn btn-primary" id="btnExport">Export all</button>
+  </div>
+</header>
+<main class="layout">
+  <aside class="list-pane" id="listPane" aria-label="Entries"></aside>
+  <section class="editor-pane" id="editorPane" aria-label="Editor"></section>
+  <aside class="side-pane" id="sidePane" aria-label="Checks and preview"></aside>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+    <div class="modal-head">
+      <h2 id="modalTitle">View JSON</h2>
+      <button type="button" class="icon-btn" id="modalClose" aria-label="Close">×</button>
+    </div>
+    <div class="modal-files" id="modalFiles"></div>
+    <textarea id="modalText" readonly spellcheck="false" aria-label="File contents"></textarea>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="modalCopy">Copy</button>
+      <button type="button" class="btn btn-primary" id="modalDownload">Download</button>
+      <span class="muted" id="modalMsg"></span>
+    </div>
+  </div>
+</div>
+<div class="modal" id="ghModal" hidden>
+  <div class="modal-card gh-card" role="dialog" aria-modal="true" aria-labelledby="ghTitle" tabindex="-1">
+    <div class="modal-head">
+      <h2 id="ghTitle">GitHub</h2>
+      <button type="button" class="icon-btn" id="ghClose" aria-label="Close">×</button>
+    </div>
+    <div id="ghBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+/* ================= Constants ================= */
+/* GitHub connection defaults. Fill these in so the connect form is pre-filled,
+   or pass them in the page address: ?owner=you&repo=your-repo&branch=main&folder=data */
+const GITHUB_DEFAULTS = {owner:'', repo:'', branch:'main', folder:'data'};
+
+const STORE_KEY = 'acolyte-editor:v1';
+const CHAKRAS = [
+  {k:'FORT', name:'Fortom', desc:'Physical defense, durability', c:'fort'},
+  {k:'SACR', name:'Sacrom', desc:'Magic evasion, instinct', c:'sacr'},
+  {k:'PLEX', name:'Plexom', desc:'Physical strength', c:'plex'},
+  {k:'CARD', name:'Cardom', desc:'Faith, healing received', c:'card'},
+  {k:'ESOG', name:'Esogom', desc:'Magic strength', c:'esog'},
+  {k:'OCUL', name:'Oculom', desc:'Physical evasion, sight', c:'ocul'},
+  {k:'REGI', name:'Regiom', desc:'Magic defense, resistance', c:'regi'},
+];
+const ROWS = [['front','Front'],['mid','Mid'],['back','Back']];
+const ALL_ROWS = ['front','mid','back'];
+const AREAS = [['tile','Tile'],['row','Row'],['line','Line'],['thrust','Thrust'],['cone','Cone'],['ordo','Ordo (one side)'],['all','All (both sides)']];
+const TIMING_OPTS = [['onUse','On use (whenever it resolves)'],['onHit','On hit'],['onDamage','On damage (more than 0)'],['onMiss','On miss']];
+const TARGET_OPTS = [['self','Self'],['target','Target'],['attacker','Attacker'],['source','Event source'],['allAllies','All allies'],['allEnemies','All enemies'],['all','Everyone']];
+const EVENT_OPTS = [
+  ['battleStart','Battle starts'],['turnStart','Turn starts'],['turnEnd','Turn ends'],
+  ['beforeAct','Before acting'],['afterAct','After acting'],
+  ['beforeDamageTaken','Before taking damage'],['afterDamageTaken','After taking damage'],
+  ['afterDealDamage','After dealing damage'],['afterHit','After hitting'],['afterMiss','After missing'],
+  ['healed','After being healed'],['moved','After moving'],['conditionApplied','A condition is applied'],
+  ['acolyteDefeated','Any Acolyte is defeated'],['selfDefeated','This Acolyte is defeated'],
+];
+const SCOPE_OPTS = [['self','This Acolyte only'],['adjacent','Adjacent tiles'],['sameRow','Same row'],['sameLine','Same line'],['ordo','Whole Ordo'],['all','Whole battlefield']];
+const STAT_KEYS = ['HP','maxHP','SPD',...CHAKRAS.map(c => c.k)];
+const EXPR_FUNCS = ['min','max','floor','ceil','round','abs','choose'];
+const WIDE_TYPES = new Set(['textarea','tags','idrefs','list','stats','weights','costmap','stringlist','filter','object','variant']);
+
+const DEFAULT_CONFIG = {
+  ranges:{
+    healthBase:{min:60,max:150}, healthEffective:{min:0,max:999},
+    speedBase:{min:5,max:100}, speedEffective:{min:1,max:255},
+    chakraBase:{min:5,max:100}, chakraEffective:{min:1,max:255},
+  },
+  ordo:{budget:100, maxSize:9},
+  ap:{colors:['red','blue','yellow','green'], poolSize:30},
+  turns:{movementWait:0},
+  formulas:{damageSoftening:0, healReference:50, healSoftening:0},
+  conditionCategories:[
+    {id:'ailment', name:'Ailment', polarity:'negative'},
+    {id:'curse', name:'Curse', polarity:'negative'},
+    {id:'boon', name:'Boon', polarity:'positive'},
+    {id:'token', name:'Token', polarity:'neutral'},
+  ],
+  roleKeywords:['entertainer','martial','arcane','undead'],
+  skillKeywords:['melee','projectile','thrown','spell','flame','toxin','voice'],
+};
+
+/* ================= Helpers ================= */
+let uidN = 0;
+const uid = () => 'f' + (++uidN);
+const $ = s => document.querySelector(s);
+const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
+const cap = s => s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '';
+const slugify = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ID_RE = /^[a-z0-9_]+$/;
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const resolve = x => typeof x === 'function' ? x() : x;
+const round2 = n => Math.round(n * 100) / 100;
+const join = (a, b) => a ? (b ? `${a} › ${b}` : a) : (b || '');
+function normOpts(opts){
+  return (opts || []).map(o => Array.isArray(o) ? {value:o[0], label:o[1]} : (typeof o === 'string' ? {value:o, label:cap(o)} : o));
+}
+function optLabel(opts, v){ const o = normOpts(opts).find(x => x.value === v); return o ? o.label : (v || ''); }
+function el(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})){
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v;
+    else if (k === 'checked') e.checked = !!v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()){
+    if (kid == null || kid === false) continue;
+    e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return e;
+}
+function deepMerge(base, over){
+  if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
+  const out = {...base};
+  for (const k of Object.keys(over)) out[k] = isObj(base[k]) && isObj(over[k]) ? deepMerge(base[k], over[k]) : over[k];
+  return out;
+}
+const apVar = c => ['red','blue','yellow','green','gray'].includes(c) ? `var(--ap-${c})` : 'var(--ap-gray)';
+const catOpts = () => state.config.conditionCategories.map(c => [c.id, c.name || c.id]);
+const roleKwOpts = () => state.config.roleKeywords.map(k => [k, cap(k)]);
+const skillKwOpts = () => state.config.skillKeywords.map(k => [k, cap(k)]);
+const statOpts = () => [['HP','Health'],['maxHP','Max health'],['SPD','Speed'], ...CHAKRAS.map(c => [c.k, `${c.k} (${c.name})`])];
+const apColorOpts = withRandom => () => [...state.config.ap.colors.map(c => [c, cap(c)]), ...(withRandom ? [['random','Random']] : [])];
+
+/* ================= Formula checking ================= */
+function varError(name){
+  if (name === 'stacks' || name === 'all') return null;
+  const parts = name.split('.');
+  if (parts[0] !== 'self' && parts[0] !== 'target') return `unknown name "${name}"`;
+  const rest = parts.slice(1);
+  if (rest.length === 1 && STAT_KEYS.includes(rest[0])) return null;
+  if (rest.length === 2 && rest[0] === 'ap' && [...state.config.ap.colors, 'total'].includes(rest[1])) return null;
+  if (rest.length === 2 && rest[0] === 'stacks'){
+    return state.conditions.some(c => c.id === rest[1]) ? null : `no condition with ID "${rest[1]}"`;
+  }
+  return `unknown name "${name}"`;
+}
+function exprError(src){
+  if (src == null) return null;
+  if (typeof src === 'number') return Number.isFinite(src) ? null : 'not a valid number';
+  if (typeof src !== 'string') return 'must be a number or a formula';
+  const s = src.trim();
+  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*)|([-+*/(),]))/y;
+  const toks = []; let pos = 0;
+  while (pos < s.length){
+    re.lastIndex = pos;
+    const m = re.exec(s);
+    if (!m) return `unexpected "${s[pos]}"`;
+    pos = re.lastIndex;
+    if (m[1] !== undefined) toks.push({t:'num', v:m[1]});
+    else if (m[2] !== undefined) toks.push({t:'id', v:m[2]});
+    else toks.push({t:'op', v:m[3]});
+  }
+  let i = 0;
+  const peek = () => toks[i];
+  const isOp = (tk, ...ops) => tk && tk.t === 'op' && ops.includes(tk.v);
+  function expr(){ term(); while (isOp(peek(), '+', '-')){ i++; term(); } }
+  function term(){ factor(); while (isOp(peek(), '*', '/')){ i++; factor(); } }
+  function closeParen(){ const c = toks[i++]; if (!isOp(c, ')')) throw 'missing ")"'; }
+  function factor(){
+    const tk = toks[i++];
+    if (!tk) throw 'formula ends too early';
+    if (isOp(tk, '-', '+')) return factor();
+    if (tk.t === 'num') return;
+    if (isOp(tk, '(')){ expr(); closeParen(); return; }
+    if (tk.t === 'id'){
+      if (isOp(peek(), '(')){
+        if (!EXPR_FUNCS.includes(tk.v)) throw `unknown function "${tk.v}"`;
+        i++; expr();
+        while (isOp(peek(), ',')){ i++; expr(); }
+        closeParen(); return;
+      }
+      const ve = varError(tk.v); if (ve) throw ve; return;
+    }
+    throw `unexpected "${tk.v}"`;
+  }
+  try {
+    if (!toks.length) return 'empty formula';
+    expr();
+    if (i < toks.length) throw `unexpected "${toks[i].v}"`;
+  } catch (e){ return typeof e === 'string' ? e : 'invalid formula'; }
+  return null;
+}
+function parseExprInput(t){
+  t = t.trim();
+  if (t === '') return null;
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  return t;
+}
+
+/* ================= Schemas ================= */
+function effectSpec(withTiming){
+  const target = {key:'target', label:'Target', type:'select', options:TARGET_OPTS, default:withTiming ? 'target' : 'self', required:true};
+  const selfTarget = {...target, default:'self'};
+  const amount = (def, help) => ({key:'amount', label:'Amount', type:'expr', default:def, required:true, help});
+  return {
+    type:'variant', discriminator:'type', defaultType: withTiming ? 'damage' : 'modifyStat', typeLabel:'Effect',
+    commonBefore: withTiming ? [{key:'timing', label:'Timing', type:'select', options:TIMING_OPTS, default:'onHit', required:true}] : [],
+    commonAfter: [
+      {key:'chance', label:'Chance', type:'expr', omitEmpty:true, help:'Blank means always. Use 0 to 1 (0.9 is 90%), or a formula like 0.25 * stacks.'},
+      {key:'filter', label:'Only affects', type:'filter'},
+    ],
+    variants:{
+      damage:{label:'Deal damage', fields:[target, amount(10)]},
+      heal:{label:'Heal', fields:[selfTarget, amount(10)]},
+      applyCondition:{label:'Apply condition', fields:[target,
+        {key:'condition', label:'Condition', type:'idref', collection:'conditions', required:true},
+        {key:'stacks', label:'Stacks', type:'expr', default:1, required:true}]},
+      removeConditions:{label:'Cleanse conditions', help:'Removes every condition in the chosen category, or one specific condition.',
+        fields:[selfTarget,
+          {key:'category', label:'Category', type:'select', options:catOpts, nullable:true, nullLabel:'None'},
+          {key:'condition', label:'Or a specific condition', type:'idref', collection:'conditions', nullable:true}],
+        check:(v, E) => { if (!v.category && !v.condition) E('choose a category or a specific condition to cleanse'); }},
+      removeStacks:{label:'Remove stacks', fields:[selfTarget,
+        {key:'condition', label:'Condition', type:'idref', collection:'conditions', nullable:true, nullLabel:'This condition'},
+        amount(1, 'A number, a formula, or all.')]},
+      modifyStat:{label:'Modify stat', fields:[selfTarget,
+        {key:'stat', label:'Stat', type:'select', options:statOpts, default:'SPD', required:true},
+        {key:'mode', label:'Mode', type:'select', options:[['flat','Flat'],['percent','Percent']], default:'flat', required:true},
+        amount(10)]},
+      reduceDamage:{label:'Reduce incoming damage', fields:[amount(1)]},
+      discardAP:{label:'Discard AP', fields:[selfTarget,
+        {key:'color', label:'Color', type:'select', options:apColorOpts(true), default:'random', required:true},
+        {key:'amount', label:'Amount', type:'number', min:1, integer:true, default:1, required:true}]},
+      transferAP:{label:'Transfer AP', help:'Moves AP from this Acolyte to the target.', fields:[target,
+        {key:'color', label:'Color', type:'select', options:apColorOpts(true), default:'random', required:true},
+        {key:'amount', label:'Amount', type:'number', min:1, integer:true, default:1, required:true}]},
+      displace:{label:'Push, pull, or swap', fields:[target,
+        {key:'direction', label:'Direction', type:'select', required:true, default:'push',
+          options:[['push','Push (deeper)'],['pull','Pull (forward)'],['laneUp','Shift one lane up'],['laneDown','Shift one lane down'],['swap','Swap with the user']]},
+        {key:'distance', label:'Tiles', type:'number', min:1, max:2, integer:true, default:1, required:true}]},
+      grantMovement:{label:'Grant movement', fields:[selfTarget,
+        {key:'diagonal', label:'Diagonal movement', type:'bool', default:false},
+        {key:'range', label:'Tiles per move', type:'number', min:1, max:4, integer:true, default:1, required:true}]},
+      blockSkills:{label:'Block Skills by keyword', fields:[selfTarget,
+        {key:'keyword', label:'Skill keyword', type:'select', options:skillKwOpts, required:true}]},
+      blockTargeting:{label:'Block targeting a side', help:'Blocks Skills whose Side matches, including Ordo-area Skills. Skills with the All area are never blocked, and movement is unaffected.', fields:[selfTarget,
+        {key:'side', label:'Cannot target', type:'select', options:[['enemy','Enemies'],['ally','Allies']], default:'enemy', required:true},
+        {key:'includeSelf', label:'Also blocks targeting itself', type:'bool', default:false, help:'Only matters when blocking Allies.'}]},
+      cancelAction:{label:'Cancel the action', fields:[]},
+      custom:{label:'Custom (code handler)', help:'For one-of-a-kind behavior. The engine looks this handler name up in code.', fields:[
+        {key:'handler', label:'Handler name', type:'text', required:true},
+        {key:'notes', label:'Notes', type:'textarea'}]},
+    },
+  };
+}
+const SKILL_EFFECT = effectSpec(true);
+const PLAIN_EFFECT = effectSpec(false);
+const EFFECT_LABELS = Object.fromEntries(Object.entries(PLAIN_EFFECT.variants).map(([k, v]) => [k, v.label]));
+
+const TRIGGER_SPEC = {type:'object', fields:[
+  {key:'event', label:'When', type:'select', options:EVENT_OPTS, default:'turnStart', required:true},
+  {key:'source', label:'Caused by', type:'select', default:'self', required:true,
+    options:[['self','This Acolyte'],['ally','An ally'],['enemy','An enemy'],['any','Anyone']]},
+  {key:'chance', label:'Chance', type:'expr', omitEmpty:true, help:'Blank means always.'},
+  {key:'filter', label:'Only when', type:'filter'},
+  {key:'effects', label:'Effects', type:'list', item:PLAIN_EFFECT, itemLabel:e => summarizeEffect(e), addLabel:'Add effect'},
+]};
+const AURA_SPEC = {type:'object', fields:[
+  {key:'scope', label:'Reach', type:'select', options:SCOPE_OPTS, default:'sameRow', required:true},
+  {key:'affects', label:'Affects', type:'select', options:[['allies','Allies'],['enemies','Enemies'],['all','Everyone']], default:'allies', required:true},
+  {key:'includeSelf', label:'Includes this Acolyte', type:'bool', default:false},
+  {key:'filter', label:'Only affects', type:'filter'},
+  {key:'effects', label:'Effects while in range', type:'list', item:PLAIN_EFFECT, itemLabel:e => summarizeEffect(e), addLabel:'Add effect'},
+]};
+
+const ID_FIELD = {key:'id', label:'ID', type:'id'};
+const NAME_FIELD = {key:'name', label:'Name', type:'name', required:true};
+const DESC_FIELD = {key:'description', label:'Description', type:'textarea'};
+
+const ROLE_SPEC = {type:'object', fields:[
+  ID_FIELD, NAME_FIELD,
+  {key:'cost', label:'Cost', type:'number', min:1, max:() => state.config.ordo.budget, integer:true, default:15, required:true,
+    help:() => `Out of an Ordo budget of ${state.config.ordo.budget}.`},
+  DESC_FIELD,
+  {key:'keywords', label:'Role keywords', type:'tags', vocab:'roleKeywords'},
+  {key:'baseStats', label:'Base stats', type:'stats'},
+  {key:'skillPool', label:'Available Skills', type:'idrefs', collection:'skills', addLabel:'Add a Skill…'},
+  {key:'traitPool', label:'Available Traits', type:'idrefs', collection:'traits', addLabel:'Add a Trait…'},
+]};
+
+const TARGET_PRESETS = [
+  {label:'Melee', value:{side:'enemy', usableFrom:['front'], obstructed:true, maxRange:null, anchor:'tile'}},
+  {label:'Projectile', value:{side:'enemy', usableFrom:[...ALL_ROWS], obstructed:true, maxRange:null, anchor:'tile'}},
+  {label:'Thrown', value:{side:'enemy', usableFrom:[...ALL_ROWS], obstructed:false, maxRange:3, anchor:'user'}},
+  {label:'Unrestricted', value:{side:'enemy', usableFrom:[...ALL_ROWS], obstructed:false, maxRange:null, anchor:'tile'}},
+  {label:'Ally support', value:{side:'ally', usableFrom:[...ALL_ROWS], obstructed:false, maxRange:null, anchor:'tile'}},
+  {label:'Self', value:{side:'self', usableFrom:[...ALL_ROWS], obstructed:false, maxRange:null, anchor:'tile', area:'tile'}},
+];
+const SKILL_SPEC = {type:'object', fields:[
+  ID_FIELD, NAME_FIELD,
+  {key:'wait', label:'Wait', type:'number', default:0, integer:true, required:true, help:'Subtracted from Speed for turn order. Negative acts sooner.'},
+  {key:'cost', label:'AP cost', type:'costmap', help:'Gray can be paid with any color. Attached AP is only consumed if an effect says so.'},
+  DESC_FIELD,
+  {key:'power', label:'Power', type:'expr', help:'A number, or a formula like 15 + 5 * self.ap.red. Blank for Skills with no damage or healing.'},
+  {key:'powerUse', label:'Power is used for', type:'select', options:[['damage','Damage'],['heal','Healing']], default:'damage', required:true},
+  {key:'accuracy', label:'Accuracy (%)', type:'number', min:0, max:100, help:'Blank means it always hits an occupied tile.'},
+  {key:'attack', label:'Attack Chakras', type:'weights', sumOne:true, help:'The user\u2019s Chakras that drive damage or healing. Weights should add up to 1.'},
+  {key:'defense', label:'Defense Chakras', type:'weights', sumOne:true, help:'The target\u2019s Chakras that reduce damage. Leave empty for heals, where the target\u2019s CARD scales healing received.'},
+  {key:'targeting', label:'Targeting', type:'object', presets:TARGET_PRESETS, fields:[
+    {key:'side', label:'Side', type:'select', options:[['enemy','Enemy'],['ally','Ally'],['self','Self']], default:'enemy', required:true},
+    {key:'area', label:'Area', type:'select', options:AREAS, default:'tile', required:true},
+    {key:'anchor', label:'Aimed at', type:'select', default:'tile', required:true,
+      options:[['tile','The chosen tile'],['user','An offset from the user']],
+      help:'Offset targets move with the user, clamped to the grid.'},
+    {key:'maxRange', label:'Max range (tiles)', type:'number', min:1, max:6, integer:true, help:'Blank means unlimited. Distance is |a − b| − 1 on the row axis.'},
+    {key:'usableFrom', label:'Usable from', type:'multicheck', options:ROWS, default:[...ALL_ROWS], required:true},
+    {key:'obstructed', label:'Only reaches the nearest occupied row', type:'bool', default:true},
+  ]},
+  {key:'keywords', label:'Skill keywords', type:'tags', vocab:'skillKeywords'},
+  {key:'effects', label:'Effects', type:'list', item:SKILL_EFFECT, itemLabel:e => summarizeEffect(e), addLabel:'Add effect',
+    help:'In Skill effects, Target means every Acolyte the Skill hits.'},
+]};
+
+const TRAIT_SPEC = {type:'object', fields:[
+  ID_FIELD, NAME_FIELD, DESC_FIELD,
+  {key:'triggers', label:'Triggers', type:'list', item:TRIGGER_SPEC, itemLabel:t => `When: ${optLabel(EVENT_OPTS, t.event)}`, addLabel:'Add trigger',
+    help:'Rules that fire on an event. For events like Before acting, Caused by: This Acolyte means the one with this Trait.'},
+  {key:'auras', label:'Auras', type:'list', item:AURA_SPEC, itemLabel:a => `Aura: ${optLabel(SCOPE_OPTS, a.scope)}`, addLabel:'Add aura',
+    help:'Continuous effects on Acolytes in range while this one is alive.'},
+  {key:'handler', label:'Code handler', type:'text', omitEmpty:true, help:'Optional. For behavior written in engine code instead of triggers and auras.'},
+]};
+
+const CONDITION_SPEC = {type:'object', fields:[
+  ID_FIELD, NAME_FIELD,
+  {key:'category', label:'Category', type:'select', options:catOpts, required:true, default:'ailment'},
+  {key:'maxStacks', label:'Max stacks', type:'number', min:1, integer:true, default:1},
+  {key:'onReapply', label:'When applied again', type:'select', default:'addStacks', required:true,
+    options:[['addStacks','Add stacks, up to the max'],['ignore','No effect'],['replace','Replace the stack count']]},
+  {key:'cleansable', label:'Can be cleansed', type:'bool', default:true},
+  DESC_FIELD,
+  {key:'passive', label:'While active', type:'list', item:PLAIN_EFFECT, itemLabel:e => summarizeEffect(e), addLabel:'Add effect',
+    help:'Applies continuously while the condition is on an Acolyte. Formulas can use stacks.'},
+  {key:'triggers', label:'Triggers', type:'list', item:TRIGGER_SPEC, itemLabel:t => `When: ${optLabel(EVENT_OPTS, t.event)}`, addLabel:'Add trigger',
+    help:'Event-driven behavior, including removal. Use Remove stacks to make a condition wear off.'},
+]};
+
+const rangeField = (key, label) => ({key, label, type:'range'});
+const CONFIG_SPEC = {type:'object', fields:[
+  {key:'ranges', label:'Stat ranges', type:'object',
+    help:'Base ranges apply to Role data. Effective ranges are what the engine clamps to in battle.', fields:[
+    rangeField('healthBase','Health, base'), rangeField('healthEffective','Health, effective'),
+    rangeField('speedBase','Speed, base'), rangeField('speedEffective','Speed, effective'),
+    rangeField('chakraBase','Chakras, base'), rangeField('chakraEffective','Chakras, effective'),
+  ]},
+  {key:'ordo', label:'Ordo', type:'object', fields:[
+    {key:'budget', label:'Cost budget', type:'number', min:1, integer:true, required:true},
+    {key:'maxSize', label:'Max Acolytes', type:'number', min:1, max:9, integer:true, required:true},
+  ]},
+  {key:'ap', label:'Attunement Points', type:'object', fields:[
+    {key:'poolSize', label:'Pool size', type:'number', min:1, integer:true, required:true},
+    {key:'colors', label:'AP colors', type:'stringlist', help:'Gray is always available as a cost that any color can pay, so it isn\u2019t listed here.'},
+  ]},
+  {key:'turns', label:'Turn order', type:'object', fields:[
+    {key:'movementWait', label:'Movement Wait', type:'number', integer:true, required:true},
+  ]},
+  {key:'formulas', label:'Formula constants', type:'object',
+    help:'Damage = PWR × (ATK + k) / (DEF + k). Healing = PWR × ((ATK + h) / (R + h)) × ((CARD + h) / (R + h)).', fields:[
+    {key:'damageSoftening', label:'Damage softening (k)', type:'number', min:0, required:true, help:'0 is the plain formula.'},
+    {key:'healReference', label:'Healing reference (R)', type:'number', min:1, required:true},
+    {key:'healSoftening', label:'Healing softening (h)', type:'number', min:0, required:true},
+  ]},
+  {key:'conditionCategories', label:'Condition categories', type:'list', addLabel:'Add category',
+    itemLabel:c => `${c.name || c.id || 'New category'} (${c.polarity || '?'})`,
+    item:{type:'object', fields:[
+      {key:'id', label:'ID', type:'text', required:true, pattern:ID_RE, patternMsg:'use lowercase letters, numbers, and underscores'},
+      {key:'name', label:'Name', type:'text', required:true},
+      {key:'polarity', label:'Polarity', type:'select', options:[['negative','Negative'],['positive','Positive'],['neutral','Neutral']], default:'negative', required:true},
+    ]}},
+  {key:'roleKeywords', label:'Role keywords', type:'stringlist'},
+  {key:'skillKeywords', label:'Skill keywords', type:'stringlist'},
+]};
+
+/* ================= Summaries ================= */
+const fmt = v => v == null ? '?' : String(v);
+const condName = id => (state.conditions.find(c => c.id === id) || {}).name || id || '?';
+const catName = id => (state.config.conditionCategories.find(c => c.id === id) || {}).name || id || 'No category';
+function summarizeEffect(e){
+  if (!isObj(e)) return 'Effect';
+  let d = '';
+  switch (e.type){
+    case 'damage': case 'heal': case 'reduceDamage': d = ` ${fmt(e.amount)}`; break;
+    case 'applyCondition': d = `: ${condName(e.condition)} ×${fmt(e.stacks)}`; break;
+    case 'removeConditions': d = e.condition ? `: ${condName(e.condition)}` : (e.category ? `: ${catName(e.category)}` : ''); break;
+    case 'removeStacks': d = `: ${fmt(e.amount)}${e.condition ? ' ' + condName(e.condition) : ''}`; break;
+    case 'modifyStat': { const a = e.amount; const sign = typeof a === 'number' && a >= 0 ? '+' : ''; d = `: ${e.stat} ${sign}${fmt(a)}${e.mode === 'percent' ? '%' : ''}`; break; }
+    case 'discardAP': case 'transferAP': d = `: ${fmt(e.amount)} ${cap(e.color)}`; break;
+    case 'displace': d = `: ${optLabel(PLAIN_EFFECT.variants.displace.fields[1].options, e.direction)}`; break;
+    case 'blockSkills': d = `: ${cap(e.keyword)}`; break;
+    case 'blockTargeting': d = `: ${e.side === 'ally' ? 'Allies' : 'Enemies'}`; break;
+    case 'custom': d = `: ${e.handler || '?'}`; break;
+  }
+  const extra = [];
+  if (e.timing) extra.push(optLabel(TIMING_OPTS, e.timing).replace(/ \(.*\)$/, ''));
+  if (e.chance != null) extra.push(typeof e.chance === 'number' ? `${round2(e.chance * 100)}%` : e.chance);
+  return (EFFECT_LABELS[e.type] || e.type || 'Effect') + d + (extra.length ? ` (${extra.join(', ')})` : '');
+}
+function costText(cost){
+  const order = [...state.config.ap.colors, 'gray'];
+  const parts = Object.entries(cost || {}).filter(([, n]) => n > 0).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([c, n]) => `${n} ${cap(c)}`);
+  return parts.length ? parts.join(' + ') : 'No cost';
+}
+const chakraTotal = e => CHAKRAS.reduce((s, c) => s + (Number(e.baseStats?.[c.k]) || 0), 0);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/* ================= Collections ================= */
+const COLL_KEYS = ['roles','skills','traits','conditions'];
+const TABS = [['roles','Roles'],['skills','Skills'],['traits','Traits'],['conditions','Conditions'],['config','Rules']];
+const has = o => o && Object.keys(o).length > 0;
+const COLLECTIONS = {
+  roles:{label:'Roles', singular:'Role', spec:ROLE_SPEC,
+    meta:e => `Cost ${fmt(e.cost)}, Chakra total ${chakraTotal(e)}`,
+    check:(e, W) => { if (!(e.skillPool || []).length) W('No Skills in this Role\u2019s pool yet', 'skillPool'); }},
+  skills:{label:'Skills', singular:'Skill', spec:SKILL_SPEC,
+    meta:e => costText(e.cost) + (e.wait ? `, Wait ${e.wait}` : ''),
+    check:(e, W) => {
+      if (e.power != null){
+        if (!has(e.attack)) W('Power is set, but no Attack Chakras are chosen', 'attack');
+        if (e.powerUse === 'damage' && !has(e.defense)) W('This damage Skill has no Defense Chakras', 'defense');
+        if (e.powerUse === 'heal' && has(e.defense)) W('Defense Chakras are ignored for healing', 'defense');
+      } else if (!(e.effects || []).length) W('This Skill has no Power and no effects', 'power');
+    }},
+  traits:{label:'Traits', singular:'Trait', spec:TRAIT_SPEC,
+    meta:e => [plural((e.triggers || []).length, 'trigger'), (e.auras || []).length ? plural(e.auras.length, 'aura') : null].filter(Boolean).join(', '),
+    check:(e, W) => { if (!(e.triggers || []).length && !(e.auras || []).length && !e.handler) W('This Trait has no triggers, auras, or code handler yet', 'triggers'); }},
+  conditions:{label:'Conditions', singular:'Condition', spec:CONDITION_SPEC,
+    meta:e => catName(e.category) + (e.maxStacks ? `, max ${e.maxStacks}` : ''),
+    check:(e, W) => { if (e.maxStacks == null) W('No maximum stacks set', 'maxStacks'); }},
+};
+
+/* ================= Sample data ================= */
+function sampleData(){
+  const any = [...ALL_ROWS];
+  const melee = {side:'enemy', area:'tile', anchor:'tile', maxRange:null, usableFrom:['front'], obstructed:true};
+  const projectile = {side:'enemy', area:'tile', anchor:'tile', maxRange:null, usableFrom:any, obstructed:true};
+  const st = (HP, SPD, FORT, SACR, PLEX, CARD, ESOG, OCUL, REGI) => ({HP, SPD, FORT, SACR, PLEX, CARD, ESOG, OCUL, REGI});
+  return {
+    config: clone(DEFAULT_CONFIG),
+    conditions:[
+      {id:'corpse_token', name:'Corpse Token', category:'token', maxStacks:5, onReapply:'addStacks', cleansable:false,
+        description:'Gathered when Acolytes are defeated. Powers Necromancer Traits.', passive:[], triggers:[]},
+      {id:'burn', name:'Burn', category:'ailment', maxStacks:3, onReapply:'addStacks', cleansable:true,
+        description:'Deals damage each time the affected Acolyte acts. Only removed by cleansing.', passive:[],
+        triggers:[{event:'afterAct', source:'self', effects:[{type:'damage', target:'self', amount:'choose(stacks, 5, 10, 20)'}]}]},
+      {id:'decay', name:'Decay', category:'ailment', maxStacks:5, onReapply:'addStacks', cleansable:true,
+        description:'Placeholder: the harmful effect isn\u2019t defined yet. Loses 1 stack at the start of each turn.', passive:[],
+        triggers:[{event:'turnStart', source:'self', effects:[{type:'removeStacks', target:'self', condition:null, amount:1}]}]},
+      {id:'terror', name:'Terror', category:'curse', maxStacks:3, onReapply:'addStacks', cleansable:true,
+        description:'Cannot target enemy Acolytes. Loses 1 stack at the end of each turn.',
+        passive:[{type:'blockTargeting', target:'self', side:'enemy', includeSelf:false}],
+        triggers:[{event:'turnEnd', source:'self', effects:[{type:'removeStacks', target:'self', condition:null, amount:1}]}]},
+      {id:'rage', name:'Rage', category:'curse', maxStacks:1, onReapply:'ignore', cleansable:true,
+        description:'Cannot target allied Acolytes. Placeholder: category and removal aren\u2019t defined yet.',
+        passive:[{type:'blockTargeting', target:'self', side:'ally', includeSelf:false}], triggers:[]},
+      {id:'mute', name:'Mute', category:'curse', maxStacks:1, onReapply:'ignore', cleansable:true,
+        description:'Cannot use Skills with the Voice keyword. Only removed by cleansing.',
+        passive:[{type:'blockSkills', target:'self', keyword:'voice'}], triggers:[]},
+      {id:'jolt', name:'Jolt', category:'ailment', maxStacks:4, onReapply:'addStacks', cleansable:true,
+        description:'Each action has a 25% chance per stack to fail. Failing removes all stacks.', passive:[],
+        triggers:[{event:'beforeAct', source:'self', chance:'0.25 * stacks', effects:[{type:'cancelAction'}, {type:'removeStacks', target:'self', condition:null, amount:'all'}]}]},
+      {id:'double_time', name:'Double Time', category:'boon', maxStacks:1, onReapply:'ignore', cleansable:true,
+        description:'Greatly raised Speed. Placeholder: wears off at the end of the turn.',
+        passive:[{type:'modifyStat', target:'self', stat:'SPD', mode:'flat', amount:30}],
+        triggers:[{event:'turnEnd', source:'self', effects:[{type:'removeStacks', target:'self', condition:null, amount:'all'}]}]},
+    ],
+    traits:[
+      {id:'bone_collector', name:'Bone Collector', description:'When any Acolyte is defeated, this Acolyte gains 1 Corpse Token.',
+        triggers:[{event:'acolyteDefeated', source:'any', effects:[{type:'applyCondition', target:'self', condition:'corpse_token', stacks:1}]}], auras:[]},
+      {id:'corpse_guard', name:'Corpse Guard', description:'Reduces incoming damage by the number of Corpse Tokens this Acolyte holds.',
+        triggers:[{event:'beforeDamageTaken', source:'any', effects:[{type:'reduceDamage', amount:'self.stacks.corpse_token'}]}], auras:[]},
+      {id:'kindled_soul', name:'Kindled Soul', description:'Flame Skills have a 50% chance to Burn on damage.',
+        triggers:[{event:'afterDealDamage', source:'self', filter:{skillKeyword:'flame'}, effects:[{type:'applyCondition', target:'target', condition:'burn', stacks:1, chance:0.5}]}], auras:[]},
+    ],
+    skills:[
+      {id:'strike', name:'Strike', wait:0, cost:{gray:1}, description:'A basic melee attack.', power:15, powerUse:'damage', accuracy:null,
+        attack:{PLEX:1}, defense:{FORT:1}, targeting:{...melee}, keywords:['melee'], effects:[]},
+      {id:'poison_dart', name:'Poison Dart', wait:0, cost:{gray:1}, description:'On-Hit: 90% chance to apply 1 stack of Decay.', power:12, powerUse:'damage', accuracy:null,
+        attack:{PLEX:1}, defense:{FORT:1}, targeting:{...projectile, usableFrom:[...any]}, keywords:['projectile','toxin'],
+        effects:[{type:'applyCondition', timing:'onHit', target:'target', condition:'decay', stacks:1, chance:0.9}]},
+      {id:'fireball', name:'Fireball', wait:10, cost:{red:2}, description:'Power grows with each Red AP attached.', power:'20 + 5 * self.ap.red', powerUse:'damage', accuracy:null,
+        attack:{ESOG:1}, defense:{REGI:1}, targeting:{...projectile, usableFrom:[...any]}, keywords:['spell','flame','projectile'], effects:[]},
+      {id:'shield_bash', name:'Shield Bash', wait:10, cost:{gray:2}, description:'On-Damage: push the target back one row.', power:20, powerUse:'damage', accuracy:null,
+        attack:{PLEX:0.4, FORT:0.6}, defense:{FORT:1}, targeting:{...melee}, keywords:['melee'],
+        effects:[{type:'displace', timing:'onDamage', target:'target', direction:'push', distance:1}]},
+      {id:'javelin_throw', name:'Javelin Throw', wait:5, cost:{gray:2}, description:'An arcing throw that ignores occupied rows, with a reach of 3 tiles.', power:22, powerUse:'damage', accuracy:null,
+        attack:{PLEX:1}, defense:{FORT:1}, targeting:{side:'enemy', area:'tile', anchor:'user', maxRange:3, usableFrom:[...any], obstructed:false}, keywords:['thrown'], effects:[]},
+      {id:'purify', name:'Purify', wait:0, cost:{green:1}, description:'Cleanse this Acolyte of all Curse conditions.', power:null, powerUse:'damage', accuracy:null,
+        attack:{}, defense:{}, targeting:{side:'self', area:'tile', anchor:'tile', maxRange:null, usableFrom:[...any], obstructed:false}, keywords:['spell'],
+        effects:[{type:'removeConditions', timing:'onUse', target:'self', category:'curse', condition:null}]},
+      {id:'mend', name:'Mend', wait:5, cost:{green:1, gray:1}, description:'Restore an ally\u2019s Health.', power:20, powerUse:'heal', accuracy:null,
+        attack:{ESOG:1}, defense:{}, targeting:{side:'ally', area:'tile', anchor:'tile', maxRange:null, usableFrom:[...any], obstructed:false}, keywords:['spell'], effects:[]},
+      {id:'double_time', name:'Double Time', wait:-10, cost:{yellow:2}, description:'Significantly raises Speed for all allied Entertainers.', power:null, powerUse:'damage', accuracy:null,
+        attack:{}, defense:{}, targeting:{side:'ally', area:'ordo', anchor:'tile', maxRange:null, usableFrom:[...any], obstructed:false}, keywords:['voice'],
+        effects:[{type:'applyCondition', timing:'onUse', target:'target', condition:'double_time', stacks:1, filter:{roleKeyword:'entertainer'}}]},
+    ],
+    roles:[
+      {id:'necromancer', name:'Necromancer', cost:18, description:'Feeds on the fallen.', keywords:['arcane','undead'],
+        baseStats:st(95, 45, 40, 60, 30, 55, 75, 40, 65), skillPool:['strike','poison_dart'], traitPool:['bone_collector','corpse_guard']},
+      {id:'pyromancer', name:'Pyromancer', cost:16, description:'Burns bright and fragile.', keywords:['arcane'],
+        baseStats:st(85, 60, 35, 55, 30, 40, 85, 50, 60), skillPool:['strike','fireball'], traitPool:['kindled_soul']},
+      {id:'vanguard', name:'Vanguard', cost:17, description:'Holds the Front row.', keywords:['martial'],
+        baseStats:st(130, 35, 85, 35, 70, 50, 15, 30, 55), skillPool:['strike','shield_bash','javelin_throw'], traitPool:[]},
+      {id:'vandal', name:'Vandal', cost:10, description:'Cheap, scrappy, and plentiful.', keywords:['martial'],
+        baseStats:st(90, 55, 45, 40, 50, 35, 20, 45, 35), skillPool:['strike','javelin_throw'], traitPool:[]},
+      {id:'marchmajor', name:'Marchmajor', cost:14, description:'Sets the tempo for the troupe.', keywords:['entertainer'],
+        baseStats:st(90, 70, 45, 50, 45, 50, 40, 55, 45), skillPool:['strike','double_time'], traitPool:[]},
+      {id:'bard', name:'Bard', cost:12, description:'Keeps the Ordo standing.', keywords:['entertainer'],
+        baseStats:st(85, 60, 35, 50, 25, 65, 60, 45, 55), skillPool:['strike','mend','purify'], traitPool:[]},
+    ],
+  };
+}
+
+/* ================= State ================= */
+let state = sampleData();
+const ui = {tab:'roles', sel:{}, search:{}};
+let ISSUES = {roles:new Map(), skills:new Map(), traits:new Map(), conditions:new Map(), config:[]};
+let idInputRef = null;
+let lastEditorEntry = null;
+
+/* ================= References ================= */
+const REF_KEYS = {roles:[], skills:['skillPool'], traits:['traitPool'], conditions:['condition']};
+function walk(node, fn){
+  if (Array.isArray(node)){ for (const v of node) if (v && typeof v === 'object') walk(v, fn); }
+  else if (isObj(node)){ for (const k of Object.keys(node)){ fn(node, k); const v = node[k]; if (v && typeof v === 'object') walk(v, fn); } }
+}
+const allEntries = () => COLL_KEYS.flatMap(c => state[c].map(e => ({c, e})));
+const stacksRe = id => new RegExp('\\bstacks\\.' + escapeRe(id) + '\\b', 'g');
+function renameRefs(coll, oldId, newId){
+  if (!oldId || oldId === newId) return;
+  for (const {e} of allEntries()) walk(e, (o, k) => {
+    const v = o[k];
+    if (REF_KEYS[coll].includes(k)){
+      if (v === oldId) o[k] = newId;
+      else if (Array.isArray(v)) o[k] = v.map(x => x === oldId ? newId : x);
+    }
+    if (coll === 'conditions' && typeof o[k] === 'string') o[k] = o[k].replace(stacksRe(oldId), 'stacks.' + newId);
+  });
+}
+function findRefs(coll, id){
+  const out = [];
+  for (const {c, e} of allEntries()){
+    let hit = false;
+    walk(e, (o, k) => {
+      const v = o[k];
+      if (REF_KEYS[coll].includes(k) && (v === id || (Array.isArray(v) && v.includes(id)))) hit = true;
+      if (coll === 'conditions' && typeof v === 'string' && stacksRe(id).test(v)) hit = true;
+    });
+    if (hit) out.push({c, e});
+  }
+  return out;
+}
+function removeRefs(coll, id){
+  for (const {e} of allEntries()) walk(e, (o, k) => {
+    if (!REF_KEYS[coll].includes(k)) return;
+    if (o[k] === id) o[k] = null;
+    else if (Array.isArray(o[k])) o[k] = o[k].filter(x => x !== id);
+  });
+}
+function uniqueId(base, coll, except){
+  base = base || 'entry';
+  let id = base, n = 2;
+  while (state[coll].some(e => e !== except && e.id === id)) id = `${base}_${n++}`;
+  return id;
+}
+
+/* ================= Defaults ================= */
+function defaultFor(spec){
+  if (spec.omitEmpty) return undefined;
+  if (spec.default !== undefined) return clone(resolve(spec.default));
+  switch (spec.type){
+    case 'object': {
+      if (spec.optional) return null;
+      const o = {};
+      for (const f of spec.fields){ const d = defaultFor(f); if (d !== undefined) o[f.key] = d; }
+      return o;
+    }
+    case 'variant': return variantDefault(spec, spec.defaultType);
+    case 'list': case 'idrefs': case 'tags': case 'multicheck': case 'stringlist': return [];
+    case 'weights': case 'costmap': return {};
+    case 'stats': return {HP:100, SPD:50, ...Object.fromEntries(CHAKRAS.map(c => [c.k, 50]))};
+    case 'range': return {min:1, max:100};
+    case 'bool': return false;
+    case 'text': case 'textarea': case 'name': case 'id': return '';
+    case 'filter': return undefined;
+    case 'select': return spec.required ? (normOpts(resolve(spec.options))[0] || {}).value ?? null : null;
+    default: return null;
+  }
+}
+function variantDefault(spec, t){
+  const o = {[spec.discriminator || 'type']:t};
+  const vt = spec.variants[t];
+  for (const f of [...(spec.commonBefore || []), ...(vt ? vt.fields : []), ...(spec.commonAfter || [])]){
+    const d = defaultFor(f);
+    if (d !== undefined) o[f.key] = d;
+  }
+  return o;
+}
+
+/* ================= Field renderers ================= */
+function isWide(spec){ return spec.wide || WIDE_TYPES.has(spec.type); }
+function helpEl(spec){ return spec.help ? el('p', {class:'help'}, resolve(spec.help)) : null; }
+function wrapL(spec, control, forId, path){
+  return el('div', {class:'field' + (isWide(spec) ? ' wide' : ''), 'data-path':path},
+    spec.label ? el('label', {class:'field-label', for:forId}, spec.label) : null, control, helpEl(spec));
+}
+function wrapG(spec, control, labelId, path){
+  return el('div', {class:'field' + (isWide(spec) ? ' wide' : ''), 'data-path':path},
+    spec.label ? el('span', {class:'field-label', id:labelId}, spec.label) : null, control, helpEl(spec));
+}
+function renderField(spec, parent, key, path){
+  const r = RENDER[spec.type];
+  if (!r) return el('p', {class:'help'}, `Unknown field type ${spec.type}`);
+  return r(spec, parent, key, path);
+}
+function chipPicker(spec, parent, key, path, optionsFn){
+  if (!Array.isArray(parent[key])) parent[key] = [];
+  const arr = parent[key];
+  const lid = uid();
+  const box = el('div', {class:'chips', role:'group', 'aria-labelledby':lid});
+  const draw = () => {
+    box.replaceChildren();
+    const opts = optionsFn();
+    for (const v of [...arr]){
+      const o = opts.find(x => x.value === v);
+      box.append(el('span', {class:'chip' + (o ? '' : ' chip-bad')}, o ? o.label : `${v} (missing)`,
+        el('button', {type:'button', class:'chip-x', 'aria-label':`Remove ${o ? o.label : v}`,
+          onclick:() => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); draw(); changed(); }}, '×')));
+    }
+    const avail = opts.filter(o => !arr.includes(o.value));
+    if (avail.length){
+      const s = el('select', {class:'chip-add', 'aria-label':`Add to ${spec.label}`});
+      s.append(el('option', {value:''}, spec.addLabel || 'Add…'));
+      for (const o of avail) s.append(el('option', {value:o.value}, o.label));
+      s.addEventListener('change', () => { if (s.value){ arr.push(s.value); draw(); changed(); box.querySelector('.chip-add')?.focus(); } });
+      box.append(s);
+    } else if (!opts.length){
+      box.append(el('span', {class:'muted'}, spec.emptyText || 'Nothing available yet'));
+    }
+  };
+  draw();
+  return wrapG(spec, box, lid, path);
+}
+const RENDER = {
+  id(spec, parent, key, path){
+    const coll = ui.tab, entry = parent, fid = uid();
+    const inp = el('input', {type:'text', id:fid, class:'mono-in', value:entry.id || '', spellcheck:'false', autocomplete:'off'});
+    const msg = el('span', {class:'inline-msg'});
+    inp.addEventListener('change', () => {
+      const nv = slugify(inp.value);
+      msg.textContent = '';
+      if (!nv){ inp.value = entry.id; msg.textContent = 'An ID is required.'; return; }
+      if (nv === entry.id){ inp.value = nv; return; }
+      if (state[coll].some(e => e !== entry && e.id === nv)){ msg.textContent = `"${nv}" is already used.`; inp.value = entry.id; return; }
+      renameRefs(coll, entry.id, nv);
+      entry.id = nv; inp.value = nv; changed();
+    });
+    idInputRef = inp;
+    return wrapL({...spec, help:'Renaming updates every reference.'}, el('div', {}, inp, msg), fid, path);
+  },
+  name(spec, parent, key, path){
+    const coll = ui.tab, entry = parent, fid = uid();
+    const inp = el('input', {type:'text', id:fid, value:entry.name || '', autocomplete:'off'});
+    let atFocus = entry.name || '';
+    inp.addEventListener('focus', () => { atFocus = entry.name || ''; });
+    inp.addEventListener('input', () => {
+      entry.name = inp.value;
+      const h = document.getElementById('entryTitle'); if (h) h.textContent = inp.value || 'Untitled';
+      changed();
+    });
+    inp.addEventListener('change', () => {
+      const auto = !entry.id || entry.id === slugify(atFocus) || /^new_/.test(entry.id);
+      const base = slugify(entry.name);
+      if (auto && base && base !== entry.id){
+        const nid = uniqueId(base, coll, entry);
+        renameRefs(coll, entry.id, nid);
+        entry.id = nid;
+        if (idInputRef) idInputRef.value = nid;
+        changed();
+      }
+      atFocus = entry.name || '';
+    });
+    return wrapL(spec, inp, fid, path);
+  },
+  text(spec, parent, key, path){
+    const fid = uid();
+    const inp = el('input', {type:'text', id:fid, value:parent[key] ?? '', placeholder:spec.placeholder});
+    inp.addEventListener('input', () => {
+      if (spec.omitEmpty && !inp.value) delete parent[key]; else parent[key] = inp.value;
+      changed();
+    });
+    return wrapL(spec, inp, fid, path);
+  },
+  textarea(spec, parent, key, path){
+    const fid = uid();
+    const ta = el('textarea', {id:fid, rows:3, value:parent[key] ?? ''});
+    ta.addEventListener('input', () => { parent[key] = ta.value; changed(); });
+    return wrapL(spec, ta, fid, path);
+  },
+  number(spec, parent, key, path){
+    const fid = uid(); const v = parent[key];
+    const inp = el('input', {type:'number', id:fid, value:v == null ? '' : v, step:spec.step || (spec.integer ? 1 : 'any'), min:resolve(spec.min), max:resolve(spec.max)});
+    inp.addEventListener('input', () => {
+      const t = inp.value.trim();
+      if (t === '') parent[key] = null;
+      else { const n = Number(t); if (!Number.isNaN(n)) parent[key] = n; }
+      changed();
+    });
+    return wrapL(spec, inp, fid, path);
+  },
+  expr(spec, parent, key, path){
+    const fid = uid();
+    const inp = el('input', {type:'text', id:fid, class:'mono-in', value:parent[key] == null ? '' : String(parent[key]), placeholder:spec.placeholder || 'Number or formula', spellcheck:'false', autocomplete:'off'});
+    const msg = el('span', {class:'inline-msg'});
+    const upd = () => { const e = exprError(parent[key]); msg.textContent = e ? cap(e) : ''; inp.classList.toggle('bad', !!e); };
+    inp.addEventListener('input', () => {
+      const v = parseExprInput(inp.value);
+      if (v == null && spec.omitEmpty) delete parent[key]; else parent[key] = v;
+      upd(); changed();
+    });
+    upd();
+    return wrapL(spec, el('div', {}, inp, msg), fid, path);
+  },
+  select(spec, parent, key, path){
+    const fid = uid();
+    const s = el('select', {id:fid});
+    const opts = normOpts(resolve(spec.options));
+    if (spec.nullable || !spec.required) s.append(el('option', {value:''}, spec.nullLabel || 'None'));
+    for (const o of opts) s.append(el('option', {value:o.value}, o.label));
+    const cur = parent[key];
+    if (cur != null && cur !== '' && !opts.some(o => o.value === cur)) s.append(el('option', {value:cur}, `${cur} (missing)`));
+    s.value = cur == null ? '' : cur;
+    s.addEventListener('change', () => { parent[key] = s.value === '' ? null : s.value; changed(); if (spec.structural) renderEditor(); });
+    return wrapL(spec, s, fid, path);
+  },
+  bool(spec, parent, key, path){
+    if (typeof parent[key] !== 'boolean') parent[key] = !!spec.default;
+    const cb = el('input', {type:'checkbox', checked:parent[key]});
+    cb.addEventListener('change', () => { parent[key] = cb.checked; changed(); });
+    return el('div', {class:'field', 'data-path':path}, el('label', {class:'check check-field'}, cb, spec.label), helpEl(spec));
+  },
+  idref(spec, parent, key, path){
+    const fid = uid();
+    const s = el('select', {id:fid});
+    const opts = state[spec.collection].map(e => ({value:e.id, label:e.name || e.id}));
+    s.append(el('option', {value:''}, spec.nullLabel || (spec.nullable ? 'None' : 'Choose…')));
+    for (const o of opts) s.append(el('option', {value:o.value}, o.label));
+    const cur = parent[key];
+    if (cur && !opts.some(o => o.value === cur)) s.append(el('option', {value:cur}, `${cur} (missing)`));
+    s.value = cur || '';
+    s.addEventListener('change', () => { parent[key] = s.value || null; changed(); });
+    return wrapL(spec, s, fid, path);
+  },
+  idrefs(spec, parent, key, path){
+    return chipPicker(spec, parent, key, path, () => state[spec.collection].map(e => ({value:e.id, label:e.name || e.id})));
+  },
+  tags(spec, parent, key, path){
+    return chipPicker({...spec, emptyText:'Add keywords on the Rules tab first'}, parent, key, path, () => (state.config[spec.vocab] || []).map(k => ({value:k, label:cap(k)})));
+  },
+  multicheck(spec, parent, key, path){
+    if (!Array.isArray(parent[key])) parent[key] = clone(spec.default) || [];
+    const arr = parent[key];
+    const opts = normOpts(resolve(spec.options));
+    const lid = uid();
+    const box = el('div', {class:'checks', role:'group', 'aria-labelledby':lid});
+    for (const o of opts){
+      const cb = el('input', {type:'checkbox', checked:arr.includes(o.value)});
+      cb.addEventListener('change', () => {
+        const i = arr.indexOf(o.value);
+        if (cb.checked && i < 0) arr.push(o.value);
+        if (!cb.checked && i >= 0) arr.splice(i, 1);
+        arr.sort((a, b) => opts.findIndex(x => x.value === a) - opts.findIndex(x => x.value === b));
+        changed();
+      });
+      box.append(el('label', {class:'check'}, cb, o.label));
+    }
+    return wrapG(spec, box, lid, path);
+  },
+  stats(spec, parent, key, path){
+    if (!isObj(parent[key])) parent[key] = defaultFor(spec);
+    const obj = parent[key], R = state.config.ranges;
+    const rows = [
+      {k:'HP', name:'Health', desc:'Hit points', c:'neutral', r:R.healthBase, core:true},
+      {k:'SPD', name:'Speed', desc:'Turn order', c:'neutral', r:R.speedBase, core:true},
+      ...CHAKRAS.map(c => ({...c, r:R.chakraBase})),
+    ];
+    const lid = uid();
+    const box = el('div', {class:'stats', role:'group', 'aria-labelledby':lid});
+    const total = el('p', {class:'stat-total'});
+    const upd = () => {
+      const t = chakraTotal({baseStats:obj});
+      total.replaceChildren(
+        el('span', {}, 'Chakra total ', el('strong', {}, t)),
+        el('span', {}, 'Chakra average ', el('strong', {}, round2(t / CHAKRAS.length))),
+        el('span', {}, 'Health ', el('strong', {}, fmt(obj.HP))),
+        el('span', {}, 'Speed ', el('strong', {}, fmt(obj.SPD))));
+    };
+    for (const row of rows){
+      const fid = uid();
+      const min = row.r?.min ?? 1, max = row.r?.max ?? 255;
+      const num = el('input', {type:'number', id:fid, class:'stat-num', min, max, step:1, value:obj[row.k] ?? ''});
+      const rng = el('input', {type:'range', class:'stat-range', min, max, step:1, value:obj[row.k] ?? min, 'aria-label':`${row.name} slider`, tabindex:'-1'});
+      const fill = () => rng.style.setProperty('--fill', `${Math.max(0, Math.min(100, (Number(rng.value) - min) / ((max - min) || 1) * 100))}%`);
+      num.addEventListener('input', () => {
+        const n = num.value === '' ? null : Number(num.value);
+        obj[row.k] = n; if (n != null) rng.value = n; fill(); upd(); changed();
+      });
+      rng.addEventListener('input', () => { obj[row.k] = Number(rng.value); num.value = rng.value; fill(); upd(); changed(); });
+      fill();
+      box.append(el('div', {class:'stat-row' + (row.core ? ' core' : ''), style:`--sc:var(--c-${row.c})`, 'data-path':`${path}.${row.k}`},
+        el('label', {class:'stat-label', for:fid},
+          el('span', {class:'stat-abbr'}, row.k, el('small', {}, row.name)),
+          el('span', {class:'stat-desc'}, row.desc)),
+        rng, num));
+    }
+    upd();
+    const w = wrapG(spec, box, lid, path);
+    w.append(total);
+    return w;
+  },
+  weights(spec, parent, key, path){
+    if (!isObj(parent[key])) parent[key] = {};
+    const obj = parent[key];
+    const lid = uid();
+    const box = el('div', {class:'weights', role:'group', 'aria-labelledby':lid});
+    const sum = el('p', {class:'sum-line'});
+    const upd = () => {
+      const s = Object.values(obj).reduce((a, b) => a + (Number(b) || 0), 0);
+      const parts = Object.entries(obj).map(([k, v]) => `${round2(v * 100)}% ${k}`);
+      sum.textContent = parts.length ? `${parts.join(' + ')} (total ${round2(s)})` : 'None selected';
+    };
+    for (const c of CHAKRAS){
+      const fid = uid();
+      const inp = el('input', {type:'number', id:fid, min:0, max:1, step:0.05, value:obj[c.k] ?? '', placeholder:'0'});
+      inp.addEventListener('input', () => {
+        const n = Number(inp.value);
+        if (inp.value !== '' && n > 0) obj[c.k] = n; else delete obj[c.k];
+        upd(); changed();
+      });
+      box.append(el('div', {class:'weight', style:`--sc:var(--c-${c.c})`}, el('label', {for:fid, title:c.desc}, c.k), inp));
+    }
+    upd();
+    const w = wrapG(spec, box, lid, path);
+    w.insertBefore(sum, w.querySelector('.help'));
+    return w;
+  },
+  costmap(spec, parent, key, path){
+    if (!isObj(parent[key])) parent[key] = {};
+    const obj = parent[key];
+    const colors = [...state.config.ap.colors, 'gray'];
+    const lid = uid();
+    const box = el('div', {class:'costs', role:'group', 'aria-labelledby':lid});
+    const sum = el('p', {class:'sum-line'});
+    const upd = () => { sum.textContent = `${costText(obj)}, ${Object.values(obj).reduce((a, b) => a + (Number(b) || 0), 0)} AP total`; };
+    for (const c of colors){
+      const fid = uid();
+      const inp = el('input', {type:'number', id:fid, min:0, step:1, value:obj[c] || '', placeholder:'0'});
+      inp.addEventListener('input', () => {
+        const n = parseInt(inp.value, 10);
+        if (n > 0) obj[c] = n; else delete obj[c];
+        upd(); changed();
+      });
+      box.append(el('div', {class:'cost', style:`--apc:${apVar(c)}`}, el('label', {for:fid}, el('span', {class:'ap-dot', 'aria-hidden':'true'}), cap(c)), inp));
+    }
+    for (const c of Object.keys(obj)) if (!colors.includes(c)) box.append(el('span', {class:'chip chip-bad'}, `${c}: ${obj[c]} (not an AP color)`));
+    upd();
+    const w = wrapG(spec, box, lid, path);
+    w.insertBefore(sum, w.querySelector('.help'));
+    return w;
+  },
+  stringlist(spec, parent, key, path){
+    if (!Array.isArray(parent[key])) parent[key] = [];
+    const arr = parent[key];
+    const lid = uid();
+    const box = el('div', {class:'chips', role:'group', 'aria-labelledby':lid});
+    const inp = el('input', {type:'text', class:'chip-input', placeholder:'New entry', 'aria-label':`New entry for ${spec.label}`});
+    const add = () => {
+      const v = slugify(inp.value);
+      if (v && !arr.includes(v)){ arr.push(v); changed(); }
+      inp.value = ''; draw(); inp.focus();
+    };
+    const addBtn = el('button', {type:'button', class:'btn btn-small', onclick:add}, 'Add');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); add(); } });
+    function draw(){
+      box.replaceChildren(...arr.map((v, i) => el('span', {class:'chip'}, v,
+        el('button', {type:'button', class:'chip-x', 'aria-label':`Remove ${v}`, onclick:() => { arr.splice(i, 1); draw(); changed(); }}, '×'))), inp, addBtn);
+    }
+    draw();
+    return wrapG(spec, box, lid, path);
+  },
+  range(spec, parent, key, path){
+    if (!isObj(parent[key])) parent[key] = {min:1, max:100};
+    const r = parent[key];
+    const part = k => {
+      const fid = uid();
+      const i = el('input', {type:'number', id:fid, value:r[k] ?? ''});
+      i.addEventListener('input', () => { r[k] = i.value === '' ? null : Number(i.value); changed(); });
+      return el('div', {class:'range-part'}, el('label', {class:'sub-label', for:fid}, k === 'min' ? 'Min' : 'Max'), i);
+    };
+    const lid = uid();
+    return wrapG(spec, el('div', {class:'range-pair', role:'group', 'aria-labelledby':lid}, part('min'), part('max')), lid, path);
+  },
+  filter(spec, parent, key, path){
+    const mk = (k, label, optsFn) => {
+      const fid = uid();
+      const s = el('select', {id:fid});
+      const opts = normOpts(optsFn());
+      s.append(el('option', {value:''}, 'Any'));
+      for (const o of opts) s.append(el('option', {value:o.value}, o.label));
+      const cur = parent[key]?.[k];
+      if (cur && !opts.some(o => o.value === cur)) s.append(el('option', {value:cur}, `${cur} (missing)`));
+      s.value = cur || '';
+      s.addEventListener('change', () => {
+        const f = {...(parent[key] || {})};
+        if (s.value) f[k] = s.value; else delete f[k];
+        if (Object.keys(f).length) parent[key] = f; else delete parent[key];
+        changed();
+      });
+      return wrapL({label}, s, fid, `${path}.${k}`);
+    };
+    return el('div', {class:'filter-pair wide', 'data-path':path},
+      mk('roleKeyword', `${spec.label}: Role keyword`, roleKwOpts),
+      mk('skillKeyword', `${spec.label}: Skill keyword`, skillKwOpts));
+  },
+  object(spec, parent, key, path){
+    if (!isObj(parent[key])) parent[key] = defaultFor({...spec, optional:false});
+    const obj = parent[key];
+    const body = el('div', {class:'grid'});
+    for (const f of spec.fields) body.append(renderField(f, obj, f.key, path ? `${path}.${f.key}` : f.key));
+    if (!spec.label) return el('div', {class:'obj wide', 'data-path':path}, body);
+    const fs = el('fieldset', {class:'group wide', 'data-path':path}, el('legend', {}, spec.label));
+    if (spec.help) fs.append(el('p', {class:'help group-help'}, resolve(spec.help)));
+    if (spec.presets){
+      fs.append(el('div', {class:'presets'}, el('span', {class:'presets-label'}, 'Presets'),
+        ...spec.presets.map(p => el('button', {type:'button', class:'btn btn-small', onclick:() => { Object.assign(obj, clone(p.value)); changed(); renderEditor(); }}, p.label))));
+    }
+    fs.append(body);
+    return fs;
+  },
+  list(spec, parent, key, path){
+    if (!Array.isArray(parent[key])) parent[key] = [];
+    const arr = parent[key];
+    const fs = el('fieldset', {class:'group wide', 'data-path':path}, el('legend', {}, spec.label + (arr.length ? ` (${arr.length})` : '')));
+    if (spec.help) fs.append(el('p', {class:'help group-help'}, resolve(spec.help)));
+    arr.forEach((item, i) => {
+      const move = (d) => { [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; changed(); renderEditor(); };
+      const head = el('div', {class:'li-head'},
+        el('span', {class:'li-title'}, spec.itemLabel ? spec.itemLabel(item, i) : `Item ${i + 1}`),
+        el('span', {class:'li-tools'},
+          el('button', {type:'button', class:'icon-btn', title:'Move up', 'aria-label':'Move up', disabled:i === 0, onclick:() => move(-1)}, '↑'),
+          el('button', {type:'button', class:'icon-btn', title:'Move down', 'aria-label':'Move down', disabled:i === arr.length - 1, onclick:() => move(1)}, '↓'),
+          el('button', {type:'button', class:'icon-btn danger', title:'Remove', 'aria-label':'Remove', onclick:() => { arr.splice(i, 1); changed(); renderEditor(); }}, '×')));
+      fs.append(el('div', {class:'li'}, head, renderField({...spec.item, label:undefined}, arr, i, `${path}[${i}]`)));
+    });
+    fs.append(el('button', {type:'button', class:'btn btn-ghost add-btn', onclick:() => { arr.push(defaultFor(spec.item)); changed(); renderEditor(); }}, spec.addLabel || 'Add'));
+    return fs;
+  },
+  variant(spec, parent, key, path){
+    const disc = spec.discriminator || 'type';
+    if (!isObj(parent[key])) parent[key] = defaultFor(spec);
+    const v = parent[key];
+    const fid = uid();
+    const sel = el('select', {id:fid});
+    for (const [t, vt] of Object.entries(spec.variants)) sel.append(el('option', {value:t}, vt.label));
+    if (!spec.variants[v[disc]]) sel.append(el('option', {value:v[disc] || ''}, `${v[disc] || 'None'} (unknown)`));
+    sel.value = v[disc] || '';
+    sel.addEventListener('change', () => {
+      const nv = variantDefault(spec, sel.value);
+      for (const f of [...(spec.commonBefore || []), ...(spec.commonAfter || [])]) if (v[f.key] !== undefined) nv[f.key] = v[f.key];
+      if (v.target !== undefined && nv.target !== undefined) nv.target = v.target;
+      parent[key] = nv; changed(); renderEditor();
+    });
+    const grid = el('div', {class:'grid'});
+    grid.append(wrapL({label:spec.typeLabel || 'Type'}, sel, fid, `${path}.${disc}`));
+    const p = f => `${path}.${f.key}`;
+    for (const f of spec.commonBefore || []) grid.append(renderField(f, v, f.key, p(f)));
+    const vt = spec.variants[v[disc]];
+    if (vt){
+      if (vt.help) grid.append(el('p', {class:'help wide', style:'margin:-6px 0 12px'}, vt.help));
+      for (const f of vt.fields) grid.append(renderField(f, v, f.key, p(f)));
+    }
+    for (const f of spec.commonAfter || []) grid.append(renderField(f, v, f.key, p(f)));
+    return el('div', {class:'variant wide', 'data-path':path}, grid);
+  },
+};
+
+/* ================= Validation ================= */
+function validateField(spec, value, path, crumb, out){
+  const E = m => out.push({level:'error', msg:m, path});
+  const W = m => out.push({level:'warn', msg:m, path});
+  const name = crumb || spec.label || 'Field';
+  const rmin = resolve(spec.min), rmax = resolve(spec.max);
+  const rangeCheck = v => {
+    if (rmin != null && v < rmin) E(`${name} is below the minimum of ${rmin}`);
+    if (rmax != null && v > rmax) E(`${name} is above the maximum of ${rmax}`);
+  };
+  switch (spec.type){
+    case 'id':
+      if (!value) E(`${name} is required`);
+      else if (!ID_RE.test(value)) E(`${name} may only use lowercase letters, numbers, and underscores`);
+      break;
+    case 'name': case 'text': case 'textarea':
+      if (spec.required && !String(value ?? '').trim()) E(`${name} is required`);
+      if (spec.pattern && value && !spec.pattern.test(value)) E(`${name}: ${spec.patternMsg || 'invalid format'}`);
+      break;
+    case 'number':
+      if (value == null || value === ''){ if (spec.required) E(`${name} is required`); break; }
+      if (typeof value !== 'number' || Number.isNaN(value)){ E(`${name} must be a number`); break; }
+      rangeCheck(value);
+      if (spec.integer && !Number.isInteger(value)) E(`${name} must be a whole number`);
+      break;
+    case 'expr': {
+      if (value == null || value === ''){ if (spec.required) E(`${name} is required`); break; }
+      const er = exprError(value);
+      if (er) E(`${name}: ${er}`);
+      else if (typeof value === 'number') rangeCheck(value);
+      break;
+    }
+    case 'select': {
+      if (value == null || value === ''){ if (spec.required) E(`${name} is required`); break; }
+      if (!normOpts(resolve(spec.options)).some(o => o.value === value)) E(`${name}: "${value}" isn\u2019t an available option`);
+      break;
+    }
+    case 'idref': {
+      const sing = COLLECTIONS[spec.collection].singular;
+      if (!value){ if (spec.required) E(`${name}: choose a ${sing}`); break; }
+      if (!state[spec.collection].some(e => e.id === value)) E(`${name}: no ${sing} with ID "${value}"`);
+      break;
+    }
+    case 'idrefs':
+      for (const v of value || []) if (!state[spec.collection].some(e => e.id === v)) E(`${name}: no ${COLLECTIONS[spec.collection].singular} with ID "${v}"`);
+      break;
+    case 'tags': {
+      const vocab = state.config[spec.vocab] || [];
+      for (const v of value || []) if (!vocab.includes(v)) W(`${name}: "${v}" isn\u2019t in the keyword list on the Rules tab`);
+      break;
+    }
+    case 'multicheck':
+      if (spec.required && !(value || []).length) E(`${name}: choose at least one`);
+      break;
+    case 'stats': {
+      const R = state.config.ranges;
+      const rows = [['HP','Health',R.healthBase], ['SPD','Speed',R.speedBase], ...CHAKRAS.map(c => [c.k, c.k, R.chakraBase])];
+      for (const [k, lab, r] of rows){
+        const v = value?.[k];
+        if (v == null || v === '' || Number.isNaN(v)) E(`${lab} is missing`);
+        else if (r && (v < r.min || v > r.max)) E(`${lab} ${v} is outside the base range of ${r.min} to ${r.max}`);
+      }
+      break;
+    }
+    case 'weights': {
+      const vals = Object.entries(value || {});
+      for (const [k, v] of vals){
+        if (!CHAKRAS.some(c => c.k === k)) E(`${name}: unknown Chakra "${k}"`);
+        if (typeof v !== 'number' || v < 0) E(`${name}: ${k} must be a positive number`);
+      }
+      const s = vals.reduce((a, [, v]) => a + (Number(v) || 0), 0);
+      if (spec.sumOne && vals.length && Math.abs(s - 1) > 0.001) W(`${name} add up to ${round2(s)}, not 1`);
+      break;
+    }
+    case 'costmap': {
+      const colors = [...state.config.ap.colors, 'gray'];
+      for (const [c, n] of Object.entries(value || {})){
+        if (!colors.includes(c)) E(`${name}: "${c}" isn\u2019t an AP color`);
+        if (!Number.isInteger(n) || n < 0) E(`${name}: ${c} must be a whole number`);
+      }
+      break;
+    }
+    case 'range':
+      if (!value || value.min == null || value.max == null) E(`${name} needs a minimum and a maximum`);
+      else if (value.min > value.max) E(`${name}: the minimum is greater than the maximum`);
+      break;
+    case 'filter':
+      if (value?.roleKeyword && !state.config.roleKeywords.includes(value.roleKeyword)) W(`${name}: Role keyword "${value.roleKeyword}" isn\u2019t in the keyword list`);
+      if (value?.skillKeyword && !state.config.skillKeywords.includes(value.skillKeyword)) W(`${name}: Skill keyword "${value.skillKeyword}" isn\u2019t in the keyword list`);
+      break;
+    case 'object':
+      if (!isObj(value)){ E(`${name} is missing`); break; }
+      for (const f of spec.fields) validateField(f, value[f.key], path ? `${path}.${f.key}` : f.key, join(crumb, f.label), out);
+      break;
+    case 'list':
+      (value || []).forEach((it, i) => validateField(spec.item, it, `${path}[${i}]`, `${crumb} #${i + 1}`, out));
+      break;
+    case 'variant': {
+      if (!isObj(value)){ E(`${name} is missing`); break; }
+      const vt = spec.variants[value[spec.discriminator || 'type']];
+      if (!vt){ E(`${name}: unknown type "${value.type}"`); break; }
+      for (const f of [...(spec.commonBefore || []), ...vt.fields, ...(spec.commonAfter || [])]) validateField(f, value[f.key], `${path}.${f.key}`, join(crumb, f.label), out);
+      if (vt.check) vt.check(value, E);
+      break;
+    }
+  }
+}
+function computeIssues(){
+  for (const c of COLL_KEYS){
+    const m = new Map(), counts = {};
+    for (const e of state[c]) counts[e.id] = (counts[e.id] || 0) + 1;
+    for (const e of state[c]){
+      const out = [];
+      if (e.id && counts[e.id] > 1) out.push({level:'error', msg:`ID "${e.id}" is used by more than one ${COLLECTIONS[c].singular}`, path:'id'});
+      for (const f of COLLECTIONS[c].spec.fields) validateField(f, e[f.key], f.key, f.label, out);
+      COLLECTIONS[c].check(e, (msg, path) => out.push({level:'warn', msg, path}));
+      m.set(e, out);
+    }
+    ISSUES[c] = m;
+  }
+  const out = [];
+  for (const f of CONFIG_SPEC.fields) validateField(f, state.config[f.key], f.key, f.label, out);
+  if (state.config.ap.colors.includes('gray')) out.push({level:'error', msg:'AP colors: gray is reserved for "any color" costs', path:'ap.colors'});
+  if (!state.config.ap.colors.length) out.push({level:'error', msg:'AP colors: add at least one color', path:'ap.colors'});
+  const catIds = state.config.conditionCategories.map(c => c.id);
+  catIds.forEach((id, i) => { if (catIds.indexOf(id) !== i) out.push({level:'error', msg:`Condition categories: "${id}" is used twice`, path:`conditionCategories[${i}]`}); });
+  ISSUES.config = out;
+}
+
+/* ================= Rendering ================= */
+function currentEntry(){
+  const coll = ui.tab;
+  if (coll === 'config') return null;
+  let e = ui.sel[coll];
+  if (!e || !state[coll].includes(e)){ e = state[coll][0] || null; ui.sel[coll] = e; }
+  return e;
+}
+function switchTab(k){
+  ui.tab = k;
+  renderTabs(); renderListPane(); renderEditor(); renderSide();
+}
+function renderTabs(){
+  $('#tabs').replaceChildren(...TABS.map(([k, label]) => {
+    const n = k === 'config' ? null : state[k].length;
+    const errs = k === 'config' ? ISSUES.config.filter(i => i.level === 'error').length
+      : [...ISSUES[k].values()].reduce((s, a) => s + a.filter(i => i.level === 'error').length, 0);
+    return el('button', {type:'button', class:'tab', role:'tab', 'aria-selected':ui.tab === k ? 'true' : 'false', onclick:() => switchTab(k)},
+      label, n != null ? el('span', {class:'tab-count'}, n) : null,
+      errs ? el('span', {class:'badge err', title:plural(errs, 'error')}, errs) : null);
+  }));
+}
+function renderListPane(){
+  const pane = $('#listPane');
+  pane.replaceChildren();
+  if (ui.tab === 'config'){
+    pane.append(el('div', {class:'list-note'}, el('h2', {}, 'Shared rules'),
+      el('p', {}, 'Stat ranges, the Ordo budget, AP settings, formula constants, condition categories, and keyword lists. Exported as config.json.')));
+    return;
+  }
+  const c = COLLECTIONS[ui.tab];
+  const search = el('input', {type:'search', placeholder:'Search', 'aria-label':`Search ${c.label}`, value:ui.search[ui.tab] || ''});
+  search.addEventListener('input', () => { ui.search[ui.tab] = search.value; renderListItems(); });
+  pane.append(el('div', {class:'list-head'}, search,
+    el('button', {type:'button', class:'btn btn-primary', onclick:() => newEntry(ui.tab)}, `New ${c.singular}`)),
+    el('div', {id:'listItems'}));
+  renderListItems();
+}
+function renderListItems(){
+  const box = $('#listItems');
+  if (!box) return;
+  box.replaceChildren();
+  const coll = ui.tab, c = COLLECTIONS[coll];
+  const q = (ui.search[coll] || '').toLowerCase().trim();
+  const cur = currentEntry();
+  const items = state[coll].filter(e => !q || (e.name || '').toLowerCase().includes(q) || (e.id || '').includes(q));
+  if (!items.length){
+    box.append(el('p', {class:'muted pad'}, state[coll].length ? 'No matches.' : `No ${c.label} yet. Select New ${c.singular} to add one.`));
+    return;
+  }
+  for (const e of items){
+    const iss = ISSUES[coll].get(e) || [];
+    const errs = iss.filter(i => i.level === 'error').length, warns = iss.length - errs;
+    box.append(el('button', {type:'button', class:'entry', 'aria-current':e === cur ? 'true' : 'false',
+        onclick:() => { ui.sel[coll] = e; renderEditor(); renderListItems(); renderSide(); }},
+      el('span', {class:'entry-top'}, el('span', {class:'entry-name'}, e.name || 'Untitled'),
+        errs ? el('span', {class:'badge err', title:plural(errs, 'error')}, errs)
+             : (warns ? el('span', {class:'badge warn', title:plural(warns, 'warning')}, warns) : null)),
+      el('span', {class:'entry-meta'}, c.meta(e))));
+  }
+}
+function confirmButton(label, armedLabel, action, cls){
+  const b = el('button', {type:'button', class:cls || 'btn'}, label);
+  let armed = false, t;
+  b.addEventListener('click', () => {
+    if (!armed){
+      armed = true; b.textContent = armedLabel; b.classList.add('armed');
+      t = setTimeout(() => { armed = false; b.textContent = label; b.classList.remove('armed'); }, 4000);
+    } else { clearTimeout(t); action(); }
+  });
+  return b;
+}
+function renderEditor(){
+  const pane = $('#editorPane');
+  const entry = currentEntry();
+  const sameEntry = ui.tab === 'config' ? lastEditorEntry === 'config' : entry === lastEditorEntry;
+  const st = sameEntry ? pane.scrollTop : 0;
+  lastEditorEntry = ui.tab === 'config' ? 'config' : entry;
+  pane.replaceChildren();
+  idInputRef = null;
+  if (ui.tab === 'config'){
+    pane.append(el('div', {class:'editor-head'}, el('h2', {class:'entry-title'}, el('span', {class:'entry-kind'}, 'config.json'), 'Shared rules')));
+    const g = el('div', {class:'grid'});
+    for (const f of CONFIG_SPEC.fields) g.append(renderField(f, state.config, f.key, f.key));
+    pane.append(g, el('div', {class:'danger-zone'},
+      confirmButton('Reset to sample data', 'Select again to replace everything', () => { state = sampleData(); ui.sel = {}; afterBulkChange('Sample data restored.'); }, 'btn btn-danger'),
+      confirmButton('Clear all entries', 'Select again to delete all entries', () => { for (const c of COLL_KEYS) state[c] = []; ui.sel = {}; afterBulkChange('All entries cleared. Rules were kept.'); }, 'btn btn-danger'),
+      el('span', {class:'muted', style:'font-size:.82rem'}, 'Export first if you want a copy.')));
+    pane.scrollTop = st;
+    return;
+  }
+  const coll = ui.tab, c = COLLECTIONS[coll];
+  if (!entry){
+    pane.append(el('div', {class:'empty'}, el('h2', {}, `No ${c.label} yet`),
+      el('p', {class:'muted'}, `Create your first ${c.singular}, or import a ${coll}.json file.`),
+      el('button', {type:'button', class:'btn btn-primary', onclick:() => newEntry(coll)}, `New ${c.singular}`)));
+    return;
+  }
+  const refs = findRefs(coll, entry.id).filter(r => r.e !== entry);
+  pane.append(el('div', {class:'editor-head'},
+    el('h2', {class:'entry-title'}, el('span', {class:'entry-kind'}, c.singular), el('span', {id:'entryTitle'}, entry.name || 'Untitled')),
+    el('div', {class:'tools'},
+      el('button', {type:'button', class:'btn', onclick:() => duplicateEntry(coll, entry)}, 'Duplicate'),
+      confirmButton('Delete', refs.length ? `Delete and unlink from ${plural(refs.length, 'entry')}` : 'Select again to delete', () => deleteEntry(coll, entry), 'btn btn-danger'))));
+  const g = el('div', {class:'grid'});
+  for (const f of c.spec.fields) g.append(renderField(f, entry, f.key, f.key));
+  pane.append(g);
+  pane.scrollTop = st;
+}
+function renderSide(){
+  const pane = $('#sidePane');
+  pane.replaceChildren();
+  const isCfg = ui.tab === 'config';
+  const data = isCfg ? state.config : currentEntry();
+  if (!data){ pane.append(formulaRef()); return; }
+  const issues = isCfg ? ISSUES.config : (ISSUES[ui.tab].get(data) || []);
+  const sec = el('section', {class:'side-sec'}, el('h2', {}, 'Checks'));
+  if (!issues.length) sec.append(el('p', {class:'ok-line'}, 'No problems found.'));
+  else {
+    const sorted = [...issues].sort((a, b) => (a.level === 'error' ? 0 : 1) - (b.level === 'error' ? 0 : 1));
+    sec.append(el('ul', {class:'issues'}, ...sorted.map(i => el('li', {class:'issue ' + i.level},
+      el('button', {type:'button', class:'issue-btn', onclick:() => jumpTo(i.path)},
+        el('span', {class:'issue-level'}, i.level === 'error' ? 'Error' : 'Warning'), i.msg)))));
+  }
+  pane.append(sec);
+  if (ui.tab === 'roles'){
+    const b = state.config.ordo.budget;
+    const avg = state.roles.length ? round2(state.roles.reduce((s, r) => s + chakraTotal(r), 0) / state.roles.length) : 0;
+    pane.append(el('section', {class:'side-sec'}, el('h2', {}, 'At a glance'),
+      el('dl', {class:'facts'},
+        el('dt', {}, 'Cost'), el('dd', {}, `${fmt(data.cost)} of ${b} (${data.cost ? round2(data.cost / b * 100) : 0}%)`),
+        el('dt', {}, 'Fits in an Ordo'), el('dd', {}, data.cost ? `${Math.min(state.config.ordo.maxSize, Math.floor(b / data.cost))} copies` : '?'),
+        el('dt', {}, 'Chakra total'), el('dd', {}, chakraTotal(data)),
+        el('dt', {}, 'Average across Roles'), el('dd', {}, avg),
+        el('dt', {}, 'Chakra total per cost'), el('dd', {}, data.cost ? round2(chakraTotal(data) / data.cost) : '?'))));
+  } else if (!isCfg){
+    const refs = findRefs(ui.tab, data.id).filter(r => r.e !== data);
+    pane.append(el('section', {class:'side-sec'}, el('h2', {}, 'Used by'),
+      refs.length ? el('ul', {class:'used'}, ...refs.map(r => el('li', {},
+        el('button', {type:'button', class:'link-btn', onclick:() => { ui.sel[r.c] = r.e; switchTab(r.c); }}, r.e.name || r.e.id),
+        ` (${COLLECTIONS[r.c].singular})`))) : el('p', {class:'muted', style:'margin:0;font-size:.88rem'}, 'Nothing references this yet.')));
+  }
+  pane.append(el('section', {class:'side-sec'}, el('h2', {}, 'JSON'), el('pre', {class:'json'}, JSON.stringify(data, null, 2))));
+  pane.append(formulaRef());
+}
+function formulaRef(){
+  const code = t => el('code', {}, t);
+  return el('details', {class:'ref side-sec'}, el('summary', {}, 'Formula reference'),
+    el('p', {}, 'Use numbers, ', code('+ - * /'), ', and parentheses.'),
+    el('ul', {},
+      el('li', {}, code('stacks'), ' is the current stack count of this condition.'),
+      el('li', {}, code('self.SPD'), ', ', code('target.FORT'), ', and so on read stats. Also ', code('HP'), ' and ', code('maxHP'), '.'),
+      el('li', {}, code('self.ap.red'), ' counts attached AP by color, or ', code('self.ap.total'), '.'),
+      el('li', {}, code('self.stacks.corpse_token'), ' reads stacks of any condition by ID.'),
+      el('li', {}, code('all'), ' means every stack, for Remove stacks.')),
+    el('p', {}, 'Functions: ', code('min'), ', ', code('max'), ', ', code('floor'), ', ', code('ceil'), ', ', code('round'), ', ', code('abs'),
+      ', and ', code('choose(i, a, b, …)'), ', which picks the i-th value, as in ', code('choose(stacks, 5, 10, 20)'), '.'));
+}
+function jumpTo(path){
+  const t = document.querySelector(`#editorPane [data-path="${CSS.escape(path)}"]`);
+  if (!t) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  t.scrollIntoView({block:'center', behavior:reduce ? 'auto' : 'smooth'});
+  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+  const f = t.querySelector('input:not([type=range]),select,textarea');
+  if (f) f.focus({preventScroll:true});
+}
+
+/* ================= Actions ================= */
+function newEntry(coll){
+  const c = COLLECTIONS[coll];
+  const e = defaultFor(c.spec);
+  e.name = `New ${c.singular.toLowerCase()}`;
+  e.id = uniqueId('new_' + c.singular.toLowerCase(), coll);
+  state[coll].push(e);
+  ui.sel[coll] = e; ui.search[coll] = '';
+  computeIssues(); renderTabs(); renderListPane(); renderEditor(); renderSide(); scheduleSave();
+  const nameInput = document.querySelector('#editorPane [data-path="name"] input');
+  if (nameInput){ nameInput.focus(); nameInput.select(); }
+}
+function duplicateEntry(coll, e){
+  const d = clone(e);
+  d.id = uniqueId(`${e.id}_copy`, coll);
+  d.name = `${e.name || 'Untitled'} (copy)`;
+  state[coll].splice(state[coll].indexOf(e) + 1, 0, d);
+  ui.sel[coll] = d;
+  computeIssues(); renderTabs(); renderListItems(); renderEditor(); renderSide(); scheduleSave();
+}
+function deleteEntry(coll, e){
+  const i = state[coll].indexOf(e);
+  if (i < 0) return;
+  state[coll].splice(i, 1);
+  if (!state[coll].some(x => x.id === e.id)) removeRefs(coll, e.id);
+  ui.sel[coll] = state[coll][Math.min(i, state[coll].length - 1)] || null;
+  computeIssues(); renderTabs(); renderListItems(); renderEditor(); renderSide(); scheduleSave();
+  toast(`Deleted ${e.name || e.id}.`);
+}
+function afterBulkChange(msg){
+  lastEditorEntry = null;
+  computeIssues(); switchTab(ui.tab); scheduleSave();
+  if (msg) toast(msg);
+}
+let refreshT;
+function changed(){
+  clearTimeout(refreshT);
+  refreshT = setTimeout(() => { computeIssues(); renderTabs(); renderListItems(); renderSide(); renderGhButton(); renderStatus(); }, 150);
+  scheduleSave();
+}
+
+/* ================= Persistence ================= */
+let saveT;
+let storageStatus = '';
+const setStatus = t => { storageStatus = t; renderStatus(); };
+function renderStatus(){
+  let t = storageStatus;
+  if (ghConnected()){ const n = ghChanged().length; t = n ? `${plural(n, 'file')} not committed` : 'All changes committed'; }
+  $('#saveStatus').textContent = t;
+}
+function scheduleSave(){ setStatus('Saving…'); clearTimeout(saveT); saveT = setTimeout(save, 700); }
+async function save(){
+  if (!window.storage){ setStatus('Not saved in this browser. Use GitHub or Export.'); return; }
+  try {
+    const r = await window.storage.set(STORE_KEY, JSON.stringify(state), false);
+    setStatus(r ? 'Saved' : 'Couldn\u2019t save. Use Export.');
+  } catch (e){ setStatus('Couldn\u2019t save. Use Export.'); }
+}
+function normalizeLoaded(d){
+  const out = {config:deepMerge(clone(DEFAULT_CONFIG), isObj(d.config) ? d.config : {})};
+  for (const c of COLL_KEYS) out[c] = Array.isArray(d[c]) ? d[c].filter(isObj) : [];
+  return out;
+}
+async function load(){
+  try {
+    if (window.storage){
+      const r = await window.storage.get(STORE_KEY, false);
+      if (r && r.value){ state = normalizeLoaded(JSON.parse(r.value)); return true; }
+    }
+  } catch (e){ /* nothing saved yet */ }
+  state = sampleData();
+  return false;
+}
+
+/* ================= Import / export ================= */
+const FILE_KEYS = ['roles','skills','traits','conditions','config'];
+const fileText = k => JSON.stringify(k === 'config' ? state.config : state[k], null, 2) + '\n';
+function download(name, text){
+  const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+  const a = el('a', {href:url, download:name});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function exportAll(){
+  FILE_KEYS.forEach((k, i) => setTimeout(() => download(`${k}.json`, fileText(k)), i * 300));
+  toast('Downloading 5 files. If your browser blocks them, use View JSON to copy each one.');
+}
+async function importFiles(files){
+  const lines = [];
+  for (const f of files){
+    try {
+      const data = JSON.parse(await f.text());
+      const n = f.name.toLowerCase();
+      let target = FILE_KEYS.find(k => n.includes(k));
+      if (!target) target = Array.isArray(data) ? (ui.tab !== 'config' ? ui.tab : null) : 'config';
+      if (!target){ lines.push(`${f.name}: couldn\u2019t tell which file this is. Rename it, for example skills.json.`); continue; }
+      if (target === 'config'){
+        if (!isObj(data)) throw new Error('expected an object of settings');
+        state.config = deepMerge(clone(DEFAULT_CONFIG), data);
+        lines.push(`${f.name}: replaced the Rules`);
+      } else {
+        if (!Array.isArray(data)) throw new Error('expected a list of entries');
+        state[target] = data.filter(isObj);
+        ui.sel[target] = null;
+        lines.push(`${f.name}: replaced ${COLLECTIONS[target].label} with ${plural(state[target].length, 'entry').replace('entrys', 'entries')}`);
+      }
+    } catch (err){ lines.push(`${f.name}: ${err.message}`); }
+  }
+  afterBulkChange(lines.join('\n'));
+}
+let modalKey = 'roles';
+function openModal(){
+  modalKey = ui.tab;
+  $('#modal').hidden = false;
+  drawModal();
+  $('.modal-card').focus();
+}
+function drawModal(){
+  $('#modalFiles').replaceChildren(...FILE_KEYS.map(k => el('button', {type:'button', class:'tab', 'aria-selected':k === modalKey ? 'true' : 'false',
+    onclick:() => { modalKey = k; drawModal(); }}, `${k}.json`)));
+  $('#modalText').value = fileText(modalKey);
+  $('#modalMsg').textContent = '';
+}
+function closeModal(){ $('#modal').hidden = true; $('#btnView').focus(); }
+let toastT;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500);
+}
+
+/* ================= GitHub ================= */
+const gh = {...GITHUB_DEFAULTS, token:'', baseSha:null, committed:{}, busy:false, msg:'', msgErr:false, conflict:false, commitMsg:'Update game data'};
+const ghConnected = () => !!(gh.token && gh.baseSha);
+const ghPath = k => [String(gh.folder || '').replace(/^\/+|\/+$/g, ''), `${k}.json`].filter(Boolean).join('/');
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+const repoBase = () => `/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}`;
+const ghChanged = () => ghConnected() ? FILE_KEYS.filter(k => fileText(k) !== gh.committed[k]) : [];
+function ghErrorText(status, msg){
+  if (status === 401) return 'GitHub rejected the token. Check that it was pasted correctly and hasn\u2019t expired.';
+  if (status === 403) return `GitHub refused the request${msg ? ` (${msg})` : ''}. The token needs Contents: Read and write access to this repository.`;
+  if (status === 404) return 'Not found. Check the owner, repository, and branch names, and that the token has access to this repository.';
+  if (status === 409 && /empty/i.test(msg)) return 'This repository is empty. Add a README on GitHub first, then connect again.';
+  return `GitHub error ${status}${msg ? `: ${msg}` : ''}`;
+}
+async function ghFetch(path, opts = {}){
+  let res;
+  try {
+    res = await fetch('https://api.github.com' + path, {...opts, cache:'no-store', headers:{
+      'Accept':'application/vnd.github+json', 'Authorization':`Bearer ${gh.token}`,
+      ...(opts.body ? {'Content-Type':'application/json'} : {}), ...(opts.headers || {})}});
+  } catch (e){
+    throw new Error('Couldn\u2019t reach GitHub. Check your connection. Inside Claude, GitHub is blocked, so open the editor from your own site.');
+  }
+  if (!res.ok){
+    let msg = '';
+    try { msg = (await res.json()).message || ''; } catch (e){ /* no body */ }
+    const err = new Error(ghErrorText(res.status, msg)); err.status = res.status; throw err;
+  }
+  return res;
+}
+async function ghHead(){
+  const r = await (await ghFetch(`${repoBase()}/git/ref/heads/${encPath(gh.branch)}`)).json();
+  return r.object.sha;
+}
+async function ghLoad(){
+  const head = await ghHead();
+  const found = {}, missing = [];
+  for (const k of FILE_KEYS){
+    let text;
+    try {
+      text = await (await ghFetch(`${repoBase()}/contents/${encPath(ghPath(k))}?ref=${head}`, {headers:{'Accept':'application/vnd.github.raw+json'}})).text();
+    } catch (e){ if (e.status === 404){ missing.push(k); continue; } throw e; }
+    let data;
+    try { data = JSON.parse(text); } catch (e){ throw new Error(`${ghPath(k)} isn\u2019t valid JSON (${e.message}). Fix it on GitHub, then connect again.`); }
+    if (k === 'config' ? !isObj(data) : !Array.isArray(data)) throw new Error(`${ghPath(k)} should contain ${k === 'config' ? 'an object of settings' : 'a list of entries'}.`);
+    found[k] = data;
+  }
+  for (const [k, d] of Object.entries(found)){
+    if (k === 'config') state.config = deepMerge(clone(DEFAULT_CONFIG), d);
+    else { state[k] = d.filter(isObj); ui.sel[k] = null; }
+  }
+  gh.baseSha = head;
+  gh.committed = {};
+  for (const k of FILE_KEYS) gh.committed[k] = found[k] !== undefined ? fileText(k) : null;
+  return {found:Object.keys(found), missing};
+}
+async function ghCommit(message, force){
+  const texts = Object.fromEntries(FILE_KEYS.map(k => [k, fileText(k)]));
+  const changed = FILE_KEYS.filter(k => texts[k] !== gh.committed[k]);
+  if (!changed.length) return {changed};
+  const head = await ghHead();
+  if (head !== gh.baseSha && !force){
+    const err = new Error('This branch has new commits since you loaded it, maybe from another device. Reload to get them, or commit anyway to overwrite the changed files.');
+    err.conflict = true; throw err;
+  }
+  const base = await (await ghFetch(`${repoBase()}/git/commits/${head}`)).json();
+  const tree = await (await ghFetch(`${repoBase()}/git/trees`, {method:'POST', body:JSON.stringify({
+    base_tree:base.tree.sha, tree:changed.map(k => ({path:ghPath(k), mode:'100644', type:'blob', content:texts[k]}))})})).json();
+  const commit = await (await ghFetch(`${repoBase()}/git/commits`, {method:'POST', body:JSON.stringify({message, tree:tree.sha, parents:[head]})})).json();
+  await ghFetch(`${repoBase()}/git/refs/heads/${encPath(gh.branch)}`, {method:'PATCH', body:JSON.stringify({sha:commit.sha})});
+  gh.baseSha = commit.sha;
+  for (const k of changed) gh.committed[k] = texts[k];
+  return {changed, sha:commit.sha};
+}
+function ghSay(msg, isErr){ gh.msg = msg; gh.msgErr = !!isErr; drawGh(); }
+function renderGhButton(){
+  const n = ghChanged().length;
+  $('#btnGh').replaceChildren(ghConnected() ? (n ? 'Commit' : 'GitHub') : 'GitHub',
+    n ? el('span', {class:'badge warn', style:'margin-left:6px', title:`${plural(n, 'file')} not committed`}, n) : null);
+}
+async function ghConnect(){
+  if (!gh.owner || !gh.repo || !gh.branch || !gh.token){ ghSay('Fill in the owner, repository, branch, and token.', true); return; }
+  gh.busy = true; ghSay('Connecting…');
+  try {
+    const r = await ghLoad();
+    afterBulkChange();
+    const parts = [];
+    if (r.found.length) parts.push(`Loaded ${r.found.map(k => k + '.json').join(', ')}.`);
+    if (r.missing.length) parts.push(`Not in the repository yet: ${r.missing.map(k => k + '.json').join(', ')}. Your current data for ${r.missing.length === 1 ? 'it' : 'these'} will be added on your first commit.`);
+    gh.busy = false; ghSay(parts.join(' '));
+  } catch (e){ gh.baseSha = null; gh.busy = false; ghSay(e.message, true); }
+  renderGhButton(); renderStatus();
+}
+async function ghDoCommit(force){
+  gh.busy = true; ghSay(force ? 'Committing and overwriting…' : 'Committing…');
+  try {
+    const r = await ghCommit(gh.commitMsg.trim() || 'Update game data', force);
+    gh.conflict = false; gh.busy = false;
+    ghSay(r.changed.length ? `Committed ${r.changed.map(k => k + '.json').join(', ')} as ${r.sha.slice(0, 7)}.` : 'Nothing to commit.');
+  } catch (e){ gh.conflict = !!e.conflict; gh.busy = false; ghSay(e.message, true); }
+  renderGhButton(); renderStatus();
+}
+async function ghReload(){
+  gh.busy = true; ghSay('Reloading…');
+  try { await ghLoad(); afterBulkChange(); gh.conflict = false; gh.busy = false; ghSay('Reloaded from GitHub.'); }
+  catch (e){ gh.busy = false; ghSay(e.message, true); }
+  renderGhButton(); renderStatus();
+}
+function ghDisconnect(){
+  Object.assign(gh, {token:'', baseSha:null, committed:{}, conflict:false, msg:'', msgErr:false});
+  drawGh(); renderGhButton(); renderStatus();
+}
+function drawGh(){
+  const body = $('#ghBody');
+  if (!body) return;
+  body.replaceChildren();
+  const msgEl = gh.msg ? el('p', {class:'gh-msg' + (gh.msgErr ? ' err' : ''), role:'status'}, gh.msg) : null;
+  const dis = gh.busy;
+  if (!ghConnected()){
+    const field = (key, label, type, help) => {
+      const id = uid();
+      const i = el('input', {type:type || 'text', id, value:gh[key] || '', autocomplete:'off', spellcheck:'false'});
+      i.addEventListener('input', () => { gh[key] = i.value.trim(); });
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') ghConnect(); });
+      return el('div', {class:'field'}, el('label', {class:'field-label', for:id}, label), i, help ? el('p', {class:'help'}, help) : null);
+    };
+    body.append(
+      el('p', {class:'help', style:'margin:0 0 14px'}, 'Loads the five data files from your repository and commits changes back as a single commit. Files found in the repository replace what\u2019s in the editor. Files that aren\u2019t there yet keep your current data, ready for your first commit.'),
+      el('div', {class:'gh-form'}, field('owner', 'Owner'), field('repo', 'Repository'), field('branch', 'Branch'), field('folder', 'Data folder')),
+      field('token', 'Personal access token', 'password', 'A fine-grained token for this repository only, with Contents: Read and write. It stays in this tab and is forgotten when you close it.'),
+      msgEl,
+      el('div', {class:'modal-actions'}, el('button', {type:'button', class:'btn btn-primary', disabled:dis, onclick:ghConnect}, 'Connect and load')));
+    return;
+  }
+  const changed = ghChanged();
+  const mid = uid();
+  const msgIn = el('input', {type:'text', id:mid, value:gh.commitMsg});
+  msgIn.addEventListener('input', () => { gh.commitMsg = msgIn.value; });
+  const reload = changed.length
+    ? confirmButton('Reload from GitHub', 'Select again to discard your changes', ghReload, 'btn')
+    : el('button', {type:'button', class:'btn', disabled:dis, onclick:ghReload}, 'Reload from GitHub');
+  body.append(
+    el('dl', {class:'facts'},
+      el('dt', {}, 'Repository'), el('dd', {}, `${gh.owner}/${gh.repo}`),
+      el('dt', {}, 'Branch'), el('dd', {}, gh.branch),
+      el('dt', {}, 'Data folder'), el('dd', {}, gh.folder || 'Repository root'),
+      el('dt', {}, 'Based on commit'), el('dd', {}, gh.baseSha.slice(0, 7))),
+    el('h3', {class:'gh-h'}, changed.length ? `Changes to commit (${changed.length})` : 'No changes to commit'),
+    changed.length ? el('ul', {class:'gh-files'}, ...changed.map(k => el('li', {}, ghPath(k) + (gh.committed[k] == null ? ' (new)' : '')))) : null,
+    changed.length ? el('div', {class:'field'}, el('label', {class:'field-label', for:mid}, 'Commit message'), msgIn) : null,
+    msgEl,
+    el('div', {class:'modal-actions'},
+      changed.length ? el('button', {type:'button', class:'btn btn-primary', disabled:dis, onclick:() => ghDoCommit(false)}, 'Commit') : null,
+      gh.conflict && changed.length ? confirmButton('Commit anyway', 'Select again to overwrite', () => ghDoCommit(true), 'btn btn-danger') : null,
+      reload,
+      el('button', {type:'button', class:'btn', disabled:dis, onclick:ghDisconnect}, 'Disconnect')));
+}
+function openGh(){ gh.msg = gh.msgErr ? gh.msg : ''; $('#ghModal').hidden = false; drawGh(); $('#ghModal .modal-card').focus(); }
+function closeGh(){ $('#ghModal').hidden = true; $('#btnGh').focus(); }
+
+/* ================= Init ================= */
+async function init(){
+  $('#btnImport').addEventListener('click', () => $('#fileInput').click());
+  $('#fileInput').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importFiles(fs); });
+  $('#btnExport').addEventListener('click', exportAll);
+  $('#btnView').addEventListener('click', openModal);
+  $('#modalClose').addEventListener('click', closeModal);
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('#modal').hidden) closeModal();
+    else if (!$('#ghModal').hidden) closeGh();
+  });
+  const qp = new URLSearchParams(location.search);
+  for (const k of ['owner','repo','branch','folder']) if (qp.get(k) != null) gh[k] = qp.get(k);
+  $('#btnGh').addEventListener('click', openGh);
+  $('#ghClose').addEventListener('click', closeGh);
+  $('#ghModal').addEventListener('click', e => { if (e.target.id === 'ghModal') closeGh(); });
+  window.addEventListener('beforeunload', e => { if (ghChanged().length){ e.preventDefault(); e.returnValue = ''; } });
+  $('#modalCopy').addEventListener('click', async () => {
+    const ta = $('#modalText');
+    try { await navigator.clipboard.writeText(ta.value); $('#modalMsg').textContent = 'Copied.'; }
+    catch (e){ ta.focus(); ta.select(); const ok = document.execCommand && document.execCommand('copy'); $('#modalMsg').textContent = ok ? 'Copied.' : 'Select the text and copy it manually.'; }
+  });
+  $('#modalDownload').addEventListener('click', () => download(`${modalKey}.json`, fileText(modalKey)));
+  const hadSaved = await load();
+  computeIssues();
+  switchTab('roles');
+  setStatus(hadSaved ? 'Loaded saved data' : 'Sample data');
+}
+init();
+</script>
+</body>
+</html>
